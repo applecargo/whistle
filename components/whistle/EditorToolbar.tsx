@@ -14,6 +14,8 @@ type Props = {
   editOnly?: boolean;
   /** 공유 맵(gathering): 멀티플레이 버튼을 숨긴다(모두가 한 맵을 고친다) */
   shared?: boolean;
+  /** 맵 전체를 바꾸는 "다시 시작"·"불러오기"를 보인다. 모임 관람객 페이지에서는 숨긴다(모두의 맵이 바뀐다) */
+  replaceMap?: boolean;
   displayBridge?: string;
   onEnter: () => void;
   onExit: () => void;
@@ -23,7 +25,7 @@ type Props = {
 };
 
 export function EditorToolbar({
-  playing, saveStatus, onlineCount, multiplayerEnabled, onToggleMultiplayer, connectionStatus, makeButton, editOnly = false, shared = false, displayBridge, onEnter, onExit, onNew, onImport, onSave,
+  playing, saveStatus, onlineCount, multiplayerEnabled, onToggleMultiplayer, connectionStatus, makeButton, editOnly = false, shared = false, replaceMap = true, displayBridge, onEnter, onExit, onNew, onImport, onSave,
 }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const presenceLabel = !multiplayerEnabled ? t("혼자 플레이") : onlineCount === null
@@ -81,10 +83,10 @@ export function EditorToolbar({
         </div>
         <div className="file-actions">
           <a className="exhibition-link" href={`${import.meta.env.BASE_URL}?display=monitors${displayBridge ? `&bridge=${encodeURIComponent(displayBridge)}` : ""}`} target="_blank" rel="noopener">{language === "ko" ? "전시 화면" : "Exhibition"}</a>
-          <button onClick={onNew}>{t("다시 시작")}</button>
-          <button onClick={onImport}>
+          {replaceMap && <button onClick={onNew}>{t("다시 시작")}</button>}
+          {replaceMap && <button onClick={onImport}>
             {t("불러오기")}
-          </button>
+          </button>}
           <button
             onClick={onSave}
             aria-description={t(saveStatus)}

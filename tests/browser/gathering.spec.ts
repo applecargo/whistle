@@ -37,6 +37,7 @@ test("two people edit one shared map, see each other's edits at once, and the ma
     const a = await open(), b = await open();
     await expect(a.getByRole("button", { name: "사운드 만들기" })).toBeVisible();
     await expect(a.getByRole("button", { name: "멀티플레이" })).toHaveCount(0);
+    for (const name of ["다시 시작", "불러오기"]) await expect(a.getByRole("button", { name, exact: true })).toHaveCount(0);
 
     const surfaceOf = (page: Page, cell: number) => page.locator(`[data-cell="${cell}"]`).getAttribute("class");
     const cells = [] as number[];
@@ -96,6 +97,7 @@ test("the gathering kiosk shows the tags and shares its room mapping; a gatherin
     await expect(kiosk.locator("[data-kiosk-world]")).toHaveAttribute("data-kiosk-world", "connected");
     await expect(kiosk.getByRole("button", { name: "사운드 만들기" })).toBeVisible();
     await expect(kiosk.getByRole("button", { name: "들어가기" })).toHaveCount(0);
+    for (const name of ["다시 시작", "불러오기"]) await expect(kiosk.getByRole("button", { name, exact: true })).toBeVisible();
     for (const tag of ["0", "1", "2", "3"]) await expect(kiosk.locator(`[data-kiosk-player="${tag}"]`)).toBeVisible({ timeout: 10_000 });
 
     await expect(player.locator("#player-world")).toContainText("받음", { timeout: 10_000 });

@@ -356,6 +356,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
         playing={playing}
         saveStatus={gathering ? (shared.state === "connected" && shared.ready ? "공유 맵에 연결됨" : "공유 맵 연결 중") : saveStatus}
         shared={gathering}
+        replaceMap={!gathering || kiosk}
         onlineCount={meeting.status==="online" ? meeting.presence.onlineCount ?? meeting.presence.peers.filter(p=>p.online).length : null}
         multiplayerEnabled={meeting.enabled}
         onToggleMultiplayer={() => meeting.setMultiplayer(!meeting.enabled,getWorld())}
