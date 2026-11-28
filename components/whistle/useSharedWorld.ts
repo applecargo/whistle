@@ -26,6 +26,8 @@ export function useSharedWorld(enabled: boolean, world: World, onRemote: (world:
   const shown = useRef<World | null>(null);
   /** 내가 만든 조각 id(서버에서 돌아오면 화면은 이미 그 상태다) */
   const mine = useRef(new Set<string>());
+  /** 받은 서버 실행(epoch). 다시 붙을 때 hello로 알려 놓친 조각만 받는다 */
+  const epoch = useRef<string | undefined>(undefined);
   const [ready, setReady] = useState(false);
   const [mapping, setMapping] = useState<RoomMapping | null>(null);
   const handlers = useRef({ onRemote });
@@ -38,17 +40,21 @@ export function useSharedWorld(enabled: boolean, world: World, onRemote: (world:
     const ws = link.socket.current;
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
   };
-  const link = useSocket(enabled ? sharedWorldURL(bridge ?? sharedBridge()) : undefined, () => {}, (data) => {
+  const link = useSocket(enabled ? sharedWorldURL(bridge ?? sharedBridge()) : undefined, (ws) => {
+    ws.send(JSON.stringify(doc.current && epoch.current ? { type: "hello", epoch: epoch.current, revision: doc.current.revision } : { type: "hello" }));
+  }, (data) => {
     let message: SharedServerMessage;
     try { message = JSON.parse(String(data)); } catch { return; }
     if (message.type === "snapshot") {
       doc.current ??= createSharedWorld(message.world, uid);
+      epoch.current = message.epoch;
       for (const op of doc.current.reset(message.world, message.revision)) send({ type: "op", op });
       show(null);
       setMapping(message.mapping);
       setReady(true);
     } else if (message.type === "mapping") setMapping(message.mapping);
     else if (!doc.current) return;
+    else if (message.type === "resumed") { for (const op of doc.current.unsent()) send({ type: "op", op }); }
     else if (message.type === "op") {
       if (!doc.current.receive(message.op, message.revision)) { send({ type: "sync" }); return; }
       if (!mine.current.delete(message.op.id)) show(message.op.patch);

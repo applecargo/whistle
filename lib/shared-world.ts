@@ -3,7 +3,8 @@
 //   조각: 지형 칸(번호별) · 재료·사물·규칙(id별, null = 지움) · 그 밖의 맵 값(통째로). 크기가 바뀌면 맵 전체(world).
 //   서버가 원본이다. 받은 조각에 차례 번호(revision)를 붙여 적용한 순서대로 모두에게(보낸 사람 포함) 돌린다.
 //   화면의 맵 = 서버가 확정한 맵 + 아직 돌아오지 않은 내 조각. 그래서 엇갈려도 모두 서버 순서로 모인다.
-//   다시 붙으면 전체 맵을 받고, 서버의 지문(worldHash)과 다르면 전체 맵을 다시 받는다.
+//   다시 붙으면 "어디까지 받았는지"(hello)를 알리고 놓친 조각만 이어 받는다(같은 서버 실행이고 최근 기록 안일 때).
+//   처음이거나, 서버를 다시 켰거나, 너무 오래 끊겼거나, 지문(worldHash)이 다르면 전체 맵을 받는다.
 import type { Asset, Placed, Rule, World } from "./world.ts";
 import type { Terrain, Tile } from "./terrain.ts";
 import type { RoomMapping } from "./uwb-position.ts";
@@ -28,22 +29,33 @@ export type SharedOp = { id: string; patch: WorldPatch };
 export const SHARED_PATH = "/shared";
 /** 몇 초마다 서버가 차례 번호와 지문을 보낸다 */
 export const SHARED_CHECK_MS = 3000;
-/** 서버 → 사람: 전체 맵(+ 전시장 매핑) · 차례대로 적용할 조각 · 거절(내 조각을 버린다) · 점검 · 매핑 바뀜
+/** 서버가 이어 주기 위해 들고 있는 최근 조각 수 */
+export const SHARED_LOG = 1000;
+/** 서버 → 사람: 전체 맵(+ 전시장 매핑) · 이어 받기 끝 · 차례대로 적용할 조각 · 거절(내 조각을 버린다) · 점검 · 매핑 바뀜
+ *  epoch: 서버 실행마다 다른 값(다시 켜면 차례 번호가 새로 시작하니 이어 받을 수 없다)
  *  전시장 매핑(현실 m → 격자)은 키오스크(/gathering/kiosk/)가 정해 알리고, 플레이어(/gathering/player/)가 쓴다 */
 export type SharedServerMessage =
-  | { type: "snapshot"; world: World; revision: number; mapping: RoomMapping | null }
+  | { type: "snapshot"; world: World; revision: number; mapping: RoomMapping | null; epoch: string }
+  | { type: "resumed"; revision: number }
   | { type: "mapping"; mapping: RoomMapping }
   | { type: "op"; op: SharedOp; revision: number }
   | { type: "reject"; id: string; message: string }
   | { type: "check"; revision: number; hash: string };
-/** 사람 → 서버: 내 조각 · 전체 맵 다시 달라 · 전시장 매핑(키오스크) */
-export type SharedClientMessage = { type: "op"; op: SharedOp } | { type: "sync" } | { type: "mapping"; mapping: RoomMapping };
+/** 사람 → 서버: 붙자마자 어디까지 받았는지(처음이면 빈 hello) · 내 조각 · 전체 맵 다시 달라 · 전시장 매핑(키오스크) */
+export type SharedClientMessage = { type: "hello"; epoch?: string; revision?: number } | { type: "op"; op: SharedOp } | { type: "sync" }
+  | { type: "mapping"; mapping: RoomMapping };
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 /** 사람이 보낸 메시지의 모양만 본다. 내용(맵으로서 맞는지)은 서버가 적용한 뒤 validateWorld로 본다 */
 export function parseSharedClient(text: string): SharedClientMessage {
   const value: unknown = JSON.parse(text);
   if (record(value) && value.type === "sync") return { type: "sync" };
+  if (record(value) && value.type === "hello") {
+    const { epoch, revision } = value;
+    if (typeof epoch === "string" && epoch.length <= 80 && Number.isInteger(revision) && (revision as number) >= 0)
+      return { type: "hello", epoch, revision: revision as number };
+    return { type: "hello" };
+  }
   if (record(value) && value.type === "mapping") {
     if (!validMapping(value.mapping)) throw new Error("전시장 매핑 형식 오류");
     return { type: "mapping", mapping: value.mapping };
@@ -160,6 +172,8 @@ export function createSharedWorld(initial: World, createId: () => string) {
     get world() { return view; },
     get revision() { return revision; },
     get pending() { return pending.length; },
+    /** 아직 서버에서 돌아오지 않은 내 조각(이어 받은 뒤 다시 보낸다) */
+    unsent: () => [...pending],
     edit(next: World): SharedOp | null {
       const patch = diffWorld(view, next);
       if (!patch) return null;

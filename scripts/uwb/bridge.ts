@@ -110,19 +110,23 @@ export async function startBridge(config: BridgeConfig, options: {
     const url = new URL(req.url ?? "/", "http://x");
     if (url.pathname === SHARED_PATH) {
       if (!room) { client.close(1008, "공유 맵이 꺼져 있습니다."); return; }
-      sharedClients.add(client);
+      // 붙은 사람이 hello(어디까지 받았는지)를 보내면 놓친 조각만, 아니면 전체 맵을 준다. 그 전에는 조각을 돌리지 않는다
       client.on("close", () => sharedClients.delete(client));
-      sendShared(client, room.snapshot());
       client.on("message", (data, binary) => {
         try {
           if (binary) throw new Error("글자 메시지만 받습니다.");
           const message = parseSharedClient(data.toString());
-          if (message.type === "sync") { sendShared(client, room.snapshot()); return; }
+          if (message.type === "hello") {
+            sharedClients.add(client);
+            for (const item of room.resume(message) ?? [room.snapshot()]) sendShared(client, item);
+            return;
+          }
+          if (message.type === "sync") { sharedClients.add(client); sendShared(client, room.snapshot()); return; }
           if (message.type === "mapping") { const change = room.setMapping(message.mapping); for (const other of sharedClients) sendShared(other, change); return; }
           const result = room.apply(message.op);
           if (!result.ok) { sendShared(client, result.message); log(`공유 맵 조각 거절: ${(result.message as { message: string }).message}`); return; }
           for (const other of sharedClients) for (const item of result.messages) sendShared(other, item);
-        } catch (error) { log(`공유 맵 메시지 무시: ${(error as Error).message}`); sendShared(client, room.snapshot()); }
+        } catch (error) { log(`공유 맵 메시지 무시: ${(error as Error).message}`); sharedClients.add(client); sendShared(client, room.snapshot()); }
       });
       return;
     }
