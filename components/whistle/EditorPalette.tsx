@@ -16,6 +16,8 @@ type Props = {
   sharedSymbolIds?: ReadonlySet<string>;
   materialCount?: number; materialLimit?: number;
   startLocked?: boolean;
+  /** 이미지·텍스트·사운드 만들기를 보인다(공유 맵 gathering). 전시 편집기에서는 숨긴다 */
+  media?: boolean;
   onSelectSurface: (surface: Surface) => void;
   onSelectTerrainTool: (tool: TerrainTool) => void;
   onTimeOfDayChange: (time: TimeOfDay) => void;
@@ -27,7 +29,7 @@ type Props = {
   extraTools?: ReactNode;
 };
 
-export function EditorPalette({ weather, timeOfDay, surface, terrainTool, placingStart, symbols, selectedSymbol, sharedSymbolIds, materialCount, materialLimit, startLocked,
+export function EditorPalette({ weather, timeOfDay, surface, terrainTool, placingStart, symbols, selectedSymbol, sharedSymbolIds, materialCount, materialLimit, startLocked, media = false,
   onSelectSurface, onSelectTerrainTool, onWeatherChange, onTimeOfDayChange, onCreateSymbol, onSelectSymbol, onEditSymbol, onToggleStart, extraTools }: Props) {
   const { t } = useLanguage();
   return <aside className="palette direct-palette generated-palette" aria-label={t("재료")}>
@@ -54,7 +56,7 @@ export function EditorPalette({ weather, timeOfDay, surface, terrainTool, placin
       {!startLocked && <button className={`site-start ${placingStart ? "active" : ""}`} aria-label={t("시작점")}
         aria-pressed={placingStart} onClick={onToggleStart}>◎</button>}
     </div>
-    <div className="generated-symbols" aria-label={t("만든 기호")} hidden>
+    <div className="generated-symbols" aria-label={t("만든 기호")} hidden={!media}>
       {materialLimit !== undefined && <span className="meeting-material-count" aria-label={`내 기호 ${materialCount} / ${materialLimit}`}>{materialCount} / {materialLimit}</span>}
       <div className="symbol-create">
         <button onClick={() => onCreateSymbol("image")} aria-label={t("이미지 만들기")}>{t("이미지")} <span aria-hidden="true">＋</span></button>

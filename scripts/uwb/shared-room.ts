@@ -4,6 +4,7 @@
 //   save: 바뀔 때마다 부른다(파일 저장은 부르는 쪽이 모아서 한다)
 import { validateWorld, type World } from "../../lib/world.ts";
 import { applyPatch, worldHash, type SharedOp, type SharedServerMessage, type WorldPatch } from "../../lib/shared-world.ts";
+import type { RoomMapping } from "../../lib/uwb-position.ts";
 
 /** 없는 재료를 가리키는 사물·규칙을 지우는 조각(없으면 null) */
 function cleanup(world: World): WorldPatch | null {
@@ -18,11 +19,13 @@ function cleanup(world: World): WorldPatch | null {
 }
 
 export function createSharedRoom(initial: World, save: (world: World) => void = () => {}) {
-  let world = validateWorld(initial), revision = 0, cleanups = 0;
+  let world = validateWorld(initial), revision = 0, cleanups = 0, mapping: RoomMapping | null = null;
   return {
     get world() { return world; },
     get revision() { return revision; },
-    snapshot: (): SharedServerMessage => ({ type: "snapshot", world, revision }),
+    snapshot: (): SharedServerMessage => ({ type: "snapshot", world, revision, mapping }),
+    /** 키오스크가 정한 전시장 매핑(메모리에만: 키오스크가 붙을 때마다 다시 알린다) */
+    setMapping(next: RoomMapping): SharedServerMessage { mapping = next; return { type: "mapping", mapping }; },
     check: (): SharedServerMessage => ({ type: "check", revision, hash: worldHash(world) }),
     /** 적용했으면 모두에게 돌릴 메시지들, 거절했으면 보낸 사람에게 줄 거절 */
     apply(op: SharedOp): { ok: true; messages: SharedServerMessage[] } | { ok: false; message: SharedServerMessage } {

@@ -6,6 +6,8 @@
 //   다시 붙으면 전체 맵을 받고, 서버의 지문(worldHash)과 다르면 전체 맵을 다시 받는다.
 import type { Asset, Placed, Rule, World } from "./world.ts";
 import type { Terrain, Tile } from "./terrain.ts";
+import type { RoomMapping } from "./uwb-position.ts";
+import { validMapping } from "./uwb/world-link.ts";
 
 type Keyed<T> = Record<string, T | null>;
 type Fields = Omit<World, "assets" | "objects" | "rules" | "terrain">;
@@ -26,20 +28,26 @@ export type SharedOp = { id: string; patch: WorldPatch };
 export const SHARED_PATH = "/shared";
 /** 몇 초마다 서버가 차례 번호와 지문을 보낸다 */
 export const SHARED_CHECK_MS = 3000;
-/** 서버 → 사람: 전체 맵 · 차례대로 적용할 조각 · 거절(내 조각을 버린다) · 점검 */
+/** 서버 → 사람: 전체 맵(+ 전시장 매핑) · 차례대로 적용할 조각 · 거절(내 조각을 버린다) · 점검 · 매핑 바뀜
+ *  전시장 매핑(현실 m → 격자)은 키오스크(/gathering/kiosk/)가 정해 알리고, 플레이어(/gathering/player/)가 쓴다 */
 export type SharedServerMessage =
-  | { type: "snapshot"; world: World; revision: number }
+  | { type: "snapshot"; world: World; revision: number; mapping: RoomMapping | null }
+  | { type: "mapping"; mapping: RoomMapping }
   | { type: "op"; op: SharedOp; revision: number }
   | { type: "reject"; id: string; message: string }
   | { type: "check"; revision: number; hash: string };
-/** 사람 → 서버: 내 조각 · 전체 맵 다시 달라 */
-export type SharedClientMessage = { type: "op"; op: SharedOp } | { type: "sync" };
+/** 사람 → 서버: 내 조각 · 전체 맵 다시 달라 · 전시장 매핑(키오스크) */
+export type SharedClientMessage = { type: "op"; op: SharedOp } | { type: "sync" } | { type: "mapping"; mapping: RoomMapping };
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 /** 사람이 보낸 메시지의 모양만 본다. 내용(맵으로서 맞는지)은 서버가 적용한 뒤 validateWorld로 본다 */
 export function parseSharedClient(text: string): SharedClientMessage {
   const value: unknown = JSON.parse(text);
   if (record(value) && value.type === "sync") return { type: "sync" };
+  if (record(value) && value.type === "mapping") {
+    if (!validMapping(value.mapping)) throw new Error("전시장 매핑 형식 오류");
+    return { type: "mapping", mapping: value.mapping };
+  }
   if (!record(value) || value.type !== "op" || !record(value.op)) throw new Error("공유 맵 메시지 형식 오류");
   const { id, patch } = value.op;
   if (typeof id !== "string" || !id || id.length > 80 || !record(patch)) throw new Error("공유 맵 조각 형식 오류");

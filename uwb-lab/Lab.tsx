@@ -10,6 +10,7 @@ import { defaultRoom, roomPositionAt, sampleTrackedPosition, type RoomMapping } 
 import { createLabWorld } from "./world";
 import { useLiveWorld } from "./useLiveWorld";
 import { useWorldLink } from "./useWorldLink";
+import { useSharedWorldLink } from "./useSharedWorldLink";
 import { useDevicePosition } from "./useDevicePosition";
 import { useVisitorPublisher } from "./useVisitorPublisher";
 import DeviceControls from "./DeviceControls";
@@ -26,9 +27,12 @@ const statusLabels = { tracking: "위치 연결됨", outside: "공간 범위를 
  * player: UWB 다중 플레이어 전시의 플레이어 PC(player/index.html). 맵과 매핑은 키오스크가 수신기로 보낸 것을 받고,
  *   수신기의 태그 위치에 바로 연결해 위치가 잡히면 오디오를 스스로 켠다(Chrome 자동 재생 허용으로 띄운다).
  */
-export default function Lab({ exhibitionTag, player }: { exhibitionTag?: string; player?: { tag: string; bridge: string } }) {
+/** player.shared: 모임 플레이어(/gathering/player/). 맵을 키오스크의 /world 대신 공유 맵(/shared)에서 받는다 */
+export default function Lab({ exhibitionTag, player }: { exhibitionTag?: string; player?: { tag: string; bridge: string; shared?: boolean } }) {
   const [world, setWorld] = useState(createLabWorld);
-  const link = useWorldLink(player?.bridge, setWorld);
+  const kioskLink = useWorldLink(player && !player.shared ? player.bridge : undefined, setWorld);
+  const sharedLink = useSharedWorldLink(player?.shared ? player.bridge : undefined, setWorld);
+  const link = player?.shared ? sharedLink : kioskLink;
   const [ownMapping, setMapping] = useState(defaultRoom);
   const mapping = player ? link.mapping ?? defaultRoom : ownMapping;
   const [manualPosition, setPosition] = useState({ x: 1, z: 3 });

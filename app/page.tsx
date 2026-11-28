@@ -27,6 +27,8 @@ import { KioskLog, KioskPanel, KioskPlayers, useKioskLink } from "@/components/w
 import { EditorPreview } from "@/components/whistle/EditorPreview";
 import { usePublishEditorPreview } from "@/kiosk/useEditorPreview";
 import { EditorToolbar } from "@/components/whistle/EditorToolbar";
+import { useSharedWorld } from "@/components/whistle/useSharedWorld";
+import type { WorldPatch } from "@/lib/shared-world";
 import { EditorPalette } from "@/components/whistle/EditorPalette";
 import { EditorBoard } from "@/components/whistle/EditorBoard";
 import { PlayControls } from "@/components/whistle/PlayControls";
@@ -48,7 +50,7 @@ const LazyScene = lazy(() => import("@/components/whistle/Scene"));
 function Scene(props: ComponentProps<typeof LazyScene>) {
   return <Suspense fallback={<SceneLoading />}><LazyScene {...props} /></Suspense>;
 }
-export default function Home({meeting,kiosk=false,exhibitionEditor=false}:{meeting:MeetingSession;kiosk?:boolean;exhibitionEditor?:boolean}) {
+export default function Home({meeting,kiosk=false,exhibitionEditor=false,gathering=false}:{meeting:MeetingSession;kiosk?:boolean;exhibitionEditor?:boolean;gathering?:boolean}) {
   const { t } = useLanguage();
   const initialWorld = useMemo(() => meeting.view.ownWorld, []);
   const initialPlayer = useMemo(() => ({...meetingGlobal(0,initialWorld.start),yaw:0}), []);
@@ -126,7 +128,15 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false}:{meeti
     world, getWorld, deriveWorld, feedback, canUndo, canRedo,
     commit: updateWorld, edit: change, load: loadDocument,
     undo: undoDocument, redo: redoDocument, paint: paintDocument, endStroke, receiveAssets, syncConnectionFootings,
+    receive: receiveDocument,
   } = useWorldDocument(initialWorld, resetSimulation);
+  // 공유 맵(gathering): 맵은 수신기에 있다. 다른 사람의 수정은 오디오를 끊지 않고 맵과 사물만 새로 만든다
+  const receiveShared = useCallback((next: World, patch: WorldPatch | null) => {
+    receiveDocument(next, patch);
+    const simulation = createSimulation(next);
+    simulationRef.current = simulation;
+    setSimulation(simulation);
+  }, [receiveDocument]);
   const sharedIds = useMemo(() => new Set([
     ...(meeting.view.materials.map(a => a.id) ?? []),...world.assets.filter(a=>a.received).map(a=>a.id),
   ]), [meeting.view.materials,world.assets]);
@@ -163,7 +173,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false}:{meeti
   const activeAsset = symbols.find(asset => asset.id === placingAsset)?.id ?? null;
   const createSymbol = (type: "image" | "text" | "sound") => {
     if (world.assets.length >= MAX_LIBRARY_SIZE) { notify("재료 목록이 가득 찼습니다. 사용하지 않는 재료를 삭제해 주세요."); return; }
-    if (authoredMaterialCount(world, sharedIds) >= MEETING_MATERIAL_LIMIT) {
+    if (!gathering && authoredMaterialCount(world, sharedIds) >= MEETING_MATERIAL_LIMIT) {
       notify(MEETING_MATERIAL_MESSAGE); return;
     }
     setPlacingStart(false); setSelected(null); setEditingAsset(undefined);
@@ -197,13 +207,19 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false}:{meeti
   }, [updateWorld, notify, sharedIds]);
   const { ready, loading, saveStatus, resumeAutosave, importFile: loadFile } = useWorldPersistence({
     world, onLoad: handleLoad, onImport: handleImport, notify, libraryLimit: MAX_LIBRARY_SIZE,
-    storage:browserStorage,fallbackWorld:initialWorld,
+    storage:browserStorage,fallbackWorld:initialWorld, enabled: !gathering,
   });
   const preview = useMemo(() => ({ world, simulation, derivation, feedback, meeting: previewMeeting }),
     [world, simulation, derivation, feedback, previewMeeting]);
   usePublishEditorPreview(exhibitionEditor && ready ? preview : null);
   const recordTrail = useLiveWorldPublisher(world, ready, simulation.actors, playKey);
-  const link = useKioskLink(kiosk, world, ready);
+  const link = useKioskLink(kiosk, world, ready, !gathering);
+  // 모임 키오스크(/gathering/kiosk/)는 키오스크에 적힌 수신기 주소로, 모임 페이지는 페이지 호스트의 수신기로 붙는다
+  const shared = useSharedWorld(gathering, world, receiveShared, kiosk ? link.settings.bridge : undefined);
+  useEffect(() => {
+    if (gathering && kiosk && shared.ready && shared.state === "connected" && link.mappingValid) shared.sendMapping(link.settings.mapping);
+  }, [gathering, kiosk, shared.ready, shared.state, link.mappingValid, link.settings.mapping]);
+  const kioskView = gathering ? { ...link, world: shared.state } : link;
   useEffect(()=>{
     if(ready&&meeting.status==="online"&&meeting.view.documentReady)
       syncConnectionFootings(meeting.view.ownWorld.connectionFootings);
@@ -335,10 +351,11 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false}:{meeti
   if(loading)return <SceneLoading />;
   return (
     <main className={`studio ${playing ? "playing" : ""}`}
-      data-kiosk-editor={exhibitionEditor || undefined} data-meeting-id={meeting.view.id} data-meeting-slot={meeting.view.slot} data-meeting-status={meeting.status} data-meeting-joined={meeting.view.joined.length}>
+      data-kiosk-editor={exhibitionEditor || undefined} data-shared-world={gathering ? (shared.ready ? shared.state : "loading") : undefined} data-meeting-id={meeting.view.id} data-meeting-slot={meeting.view.slot} data-meeting-status={meeting.status} data-meeting-joined={meeting.view.joined.length}>
       {!exhibitionEditor && <EditorToolbar
         playing={playing}
-        saveStatus={saveStatus}
+        saveStatus={gathering ? (shared.state === "connected" && shared.ready ? "공유 맵에 연결됨" : "공유 맵 연결 중") : saveStatus}
+        shared={gathering}
         onlineCount={meeting.status==="online" ? meeting.presence.onlineCount ?? meeting.presence.peers.filter(p=>p.online).length : null}
         multiplayerEnabled={meeting.enabled}
         onToggleMultiplayer={() => meeting.setMultiplayer(!meeting.enabled,getWorld())}
@@ -401,8 +418,9 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false}:{meeti
             symbols={symbols} selectedSymbol={activeAsset ?? undefined}
             sharedSymbolIds={sharedIds}
             materialCount={authoredMaterialCount(world, sharedIds)}
-            materialLimit={MEETING_MATERIAL_LIMIT}
+            materialLimit={gathering ? undefined : MEETING_MATERIAL_LIMIT}
             startLocked
+            media={gathering}
             extraTools={meeting.view.pendingMaterials > 0 ? <small role="status">보관 공간이 부족해 재료 {meeting.view.pendingMaterials}개가 대기 중입니다.</small> : undefined}
             onSelectSurface={next => { setPlacingStart(false); setPlacingAsset(null); setSurface(next); setTerrainTool("surface"); }}
             onSelectTerrainTool={next => { setPlacingStart(false); setPlacingAsset(null); setTerrainTool(next); }}
@@ -438,7 +456,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false}:{meeti
                 <span aria-hidden="true">↗</span>
               </button>}
             </div>}
-            {kiosk && (exhibitionEditor ? <KioskLog link={link} /> : <KioskPanel link={link} />)}
+            {kiosk && (exhibitionEditor ? <KioskLog link={kioskView} /> : <KioskPanel link={kioskView} />)}
           </aside>
         </div>
       <input

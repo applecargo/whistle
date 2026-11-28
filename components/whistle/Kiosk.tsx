@@ -32,7 +32,8 @@ const urlOf = (bridge: string, path = "/") => {
   } catch { return null; }
 };
 
-export function useKioskLink(enabled: boolean, world: World, ready: boolean) {
+/** relayWorld: 맵을 /world로 통째로 보낸다(전시 키오스크). 모임 키오스크는 맵이 공유 맵(/shared)에 있으니 끈다 */
+export function useKioskLink(enabled: boolean, world: World, ready: boolean, relayWorld = true) {
   const [settings, setSettingsState] = useState(readSettings);
   const setSettings = (next: Settings) => {
     setSettingsState(next);
@@ -45,7 +46,7 @@ export function useKioskLink(enabled: boolean, world: World, ready: boolean) {
     const { world, ready, mapping, mappingValid } = current.current;
     if (ws?.readyState === WebSocket.OPEN && ready && mappingValid) ws.send(JSON.stringify({ type: "world", world, mapping }));
   };
-  const worldLink = useSocket(enabled ? urlOf(settings.bridge, WORLD_PATH) : undefined, send);
+  const worldLink = useSocket(enabled && relayWorld ? urlOf(settings.bridge, WORLD_PATH) : undefined, send);
   // 맵·매핑이 바뀌면 보낸다(붓질 중에는 0.1초에 한 번)
   useEffect(() => {
     if (!enabled) return;

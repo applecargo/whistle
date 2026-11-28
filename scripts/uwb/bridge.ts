@@ -110,6 +110,7 @@ export async function startBridge(config: BridgeConfig, options: {
           if (binary) throw new Error("글자 메시지만 받습니다.");
           const message = parseSharedClient(data.toString());
           if (message.type === "sync") { sendShared(client, room.snapshot()); return; }
+          if (message.type === "mapping") { const change = room.setMapping(message.mapping); for (const other of sharedClients) sendShared(other, change); return; }
           const result = room.apply(message.op);
           if (!result.ok) { sendShared(client, result.message); log(`공유 맵 조각 거절: ${(result.message as { message: string }).message}`); return; }
           for (const other of sharedClients) for (const item of result.messages) sendShared(other, item);

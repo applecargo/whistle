@@ -12,6 +12,8 @@ type Props = {
   makeButton: RefObject<HTMLButtonElement | null>;
   /** 만들기만(키오스크): 플레이 탭과 멀티플레이 버튼을 숨긴다 */
   editOnly?: boolean;
+  /** 공유 맵(gathering): 멀티플레이 버튼을 숨긴다(모두가 한 맵을 고친다) */
+  shared?: boolean;
   displayBridge?: string;
   onEnter: () => void;
   onExit: () => void;
@@ -21,7 +23,7 @@ type Props = {
 };
 
 export function EditorToolbar({
-  playing, saveStatus, onlineCount, multiplayerEnabled, onToggleMultiplayer, connectionStatus, makeButton, editOnly = false, displayBridge, onEnter, onExit, onNew, onImport, onSave,
+  playing, saveStatus, onlineCount, multiplayerEnabled, onToggleMultiplayer, connectionStatus, makeButton, editOnly = false, shared = false, displayBridge, onEnter, onExit, onNew, onImport, onSave,
 }: Props) {
   const { language, setLanguage, t } = useLanguage();
   const presenceLabel = !multiplayerEnabled ? t("혼자 플레이") : onlineCount === null
@@ -31,7 +33,7 @@ export function EditorToolbar({
     <header className="topbar" hidden={playing}>
       <div className="brand-lockup">
         <h1>Whistle</h1>
-        {!editOnly && <button type="button" className="presence-count" aria-label={t("멀티플레이")}
+        {!editOnly && !shared && <button type="button" className="presence-count" aria-label={t("멀티플레이")}
           aria-pressed={multiplayerEnabled} aria-description={presenceLabel} title={presenceLabel} onClick={onToggleMultiplayer}>
           <span className="presence-mark" aria-hidden="true" />
           {multiplayerEnabled && <span className="presence-number" aria-hidden="true">{onlineCount ?? "—"}</span>}

@@ -8,6 +8,7 @@ import { createWorldDeriver, samePlacement } from "@/lib/world-derivation";
 import { placementChanges, type PlacementFeedback } from "@/lib/placement-feedback";
 import { withSymbolColors } from "@/lib/symbol-color";
 import { contentKind, MAX_CONTENT_COUNT, mergeReceivedAssets } from "@/lib/content-limits";
+import { applyPatch, type WorldPatch } from "@/lib/shared-world";
 
 function copyDocument(world: World): World {
   return { ...clone({ ...world, assets: [] }), assets: world.assets.map(asset => ({
@@ -145,6 +146,20 @@ export function useWorldDocument(initialWorld: World, onChange: (world: World) =
   }, [applyWorld, commit, revealChanges]);
 
   const endStroke = useCallback(() => { strokeBase.current = null; }, []);
+  /**
+   * 공유 맵(gathering)에서 다른 사람이 고친 맵. 내 되돌리기 기록과 끌어서 칠하기의 시작점에도 같은 조각을 넣어,
+   * 되돌리거나 칠하는 동안 남의 수정을 지우지 않게 한다. 조각이 없으면(맵 전체가 바뀜) 기록을 비운다.
+   * 받은 맵은 그대로 보여 준다(색 배정 등 손대지 않는다: 보낸 쪽이 이미 했다)
+   */
+  const receive = useCallback((next: World, patch: WorldPatch | null) => {
+    if (patch) {
+      history.current = history.current.map(world => applyPatch(world, patch));
+      future.current = future.current.map(world => applyPatch(world, patch));
+      if (strokeBase.current) strokeBase.current = applyPatch(strokeBase.current, patch);
+    } else { history.current = []; future.current = []; strokeBase.current = null; }
+    setWorld(next);
+    worldRef.current = next;
+  }, []);
 
   const receiveAssets = useCallback((assets: Asset[]) => {
     const result = mergeReceivedAssets(worldRef.current,assets);
@@ -173,6 +188,6 @@ export function useWorldDocument(initialWorld: World, onChange: (world: World) =
     world, getWorld, deriveWorld, feedback,
     canUndo: history.current.length > 0,
     canRedo: future.current.length > 0,
-    commit, edit, load, undo, redo, paint, endStroke, receiveAssets, syncConnectionFootings,
+    commit, edit, load, undo, redo, paint, endStroke, receiveAssets, syncConnectionFootings, receive,
   };
 }
