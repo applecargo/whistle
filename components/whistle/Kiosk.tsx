@@ -16,7 +16,7 @@ type Settings = { bridge: string; mapping: RoomMapping };
 export type KioskPlayer = { tag: string; state: "none" | "outside" | "tracking"; x?: number; z?: number; metres?: { x: number; z: number } };
 
 /** 이 페이지를 연 주소의 호스트(같은 PC면 127.0.0.1). 수신기 기본 포트 5194 */
-const defaultBridge = () => `ws://${["localhost", "[::1]", ""].includes(location.hostname) ? "127.0.0.1" : location.hostname}:5194`;
+const defaultBridge = () => `${location.protocol === "https:" ? "wss" : "ws"}://${["localhost", "[::1]", ""].includes(location.hostname) ? "127.0.0.1" : location.hostname}:5194`;
 const defaultSettings = (): Settings => ({ bridge: defaultBridge(), mapping: { originX: 0, originZ: 0, width: 6, depth: 6, rotation: 0 } });
 export function readSettings(): Settings {
   try {

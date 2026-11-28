@@ -1,4 +1,5 @@
 import { createSocket } from "node:dgram";
+import { createServer as createHttpsServer } from "node:https";
 import { WebSocketServer, WebSocket } from "ws";
 import { HEARTBEAT_FRAME, HEARTBEAT_INTERVAL_MS, MAX_PACKET_BYTES, TRACKING_TIMEOUT_MS, parseRanges, type BridgeMessage, type PositionMessage, type RangePacket } from "../../lib/uwb/protocol.ts";
 import { parseMakerfabs } from "./input.ts";
@@ -45,11 +46,14 @@ export async function startBridge(config: BridgeConfig, options: {
   wsPort?: number; wsHost?: string; udpPort?: number; udpHost?: string; log?: (message: string) => void; rangesOnly?: boolean;
   /** 공유 맵(gathering, SHARED_PATH)을 연다: 처음 맵과 바뀔 때마다 부를 저장 */
   shared?: { world: World; save?: (world: World) => void };
+  /** 인증서를 주면 wss://로 연다(모임 페이지를 https로 열 때. 폰 브라우저는 https 페이지에서 ws://에 붙지 못한다) */
+  tls?: { cert: string | Buffer; key: string | Buffer };
 } = {}) {
   const log = options.log ?? console.log;
   // wsHost: 기본은 이 PC만(127.0.0.1). 0.0.0.0이면 공유기의 다른 PC(플레이어)도 붙는다.
   // 페이지 출처는 이 PC(localhost) 또는 수신기에 접속한 주소와 같은 호스트(키오스크 PC의 개발 서버)만 받는다.
-  const server = new WebSocketServer({ host: options.wsHost ?? "127.0.0.1", port: options.wsPort ?? 5194, maxPayload: MAX_WORLD_BYTES,
+  const secure = options.tls ? createHttpsServer({ cert: options.tls.cert, key: options.tls.key }) : undefined;
+  const server = new WebSocketServer({ ...(secure ? { server: secure } : { host: options.wsHost ?? "127.0.0.1", port: options.wsPort ?? 5194 }), maxPayload: MAX_WORLD_BYTES,
     verifyClient: ({ origin, req }: { origin: string; req: { headers: { host?: string } } }) => {
       if (!origin) return true;
       try {
@@ -87,11 +91,15 @@ export async function startBridge(config: BridgeConfig, options: {
     clearInterval(deliveryTimer);
     clearInterval(checkTimer);
     for (const client of server.clients) client.terminate();
+    secure?.close();
     await Promise.all([new Promise<void>((resolve) => server.close(() => resolve())),
       new Promise<void>((resolve) => { try { udp.close(() => resolve()); } catch { resolve(); } })]);
   };
   try {
-    await new Promise<void>((resolve, reject) => { server.once("listening", resolve); server.once("error", reject); });
+    await new Promise<void>((resolve, reject) => {
+      if (secure) { secure.once("listening", resolve); secure.once("error", reject); secure.listen(options.wsPort ?? 5194, options.wsHost ?? "127.0.0.1"); }
+      else { server.once("listening", resolve); server.once("error", reject); }
+    });
     await new Promise<void>((resolve, reject) => {
       udp.once("error", reject);
       udp.bind(options.udpPort ?? 5195, options.udpHost ?? "127.0.0.1", resolve);
@@ -213,5 +221,5 @@ export async function startBridge(config: BridgeConfig, options: {
       if (Date.now() - lastWarning > 1000) { log(`입력 무시: ${(error as Error).message}`); lastWarning = Date.now(); }
     }
   });
-  return { wsPort: (server.address() as { port: number }).port, udpPort: udp.address().port, receive, close };
+  return { wsPort: ((secure ?? server).address() as { port: number }).port, udpPort: udp.address().port, receive, close };
 }

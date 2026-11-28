@@ -102,7 +102,10 @@ const audioFolder = (): Plugin => ({
 
 export default defineConfig({
   base: "/whistle/",
-  server: { headers: isolation, watch: { ignored: ["**/output/**", "**/.whistle-data/**"] } },
+  // WHISTLE_TLS_CERT·WHISTLE_TLS_KEY가 있으면 https(모임 페이지를 폰에서 열 때, docs/gathering.md)
+  server: { headers: isolation, watch: { ignored: ["**/output/**", "**/.whistle-data/**"] },
+    ...(process.env.WHISTLE_TLS_CERT && process.env.WHISTLE_TLS_KEY
+      ? { https: { cert: readFileSync(process.env.WHISTLE_TLS_CERT), key: readFileSync(process.env.WHISTLE_TLS_KEY) } } : {}) },
   preview: { headers: isolation },
   plugins: [react(), audioFolder(), portalRelayPlugin()],
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
