@@ -16,3 +16,6 @@ firmware/*/build/
 .playwright-cli/
 .whistle-data/
 output/pd4web-engine/
+
+# https 인증서(docs/gathering.md). 비밀 키는 올리지 않는다
+cert/
