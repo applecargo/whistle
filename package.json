@@ -27,6 +27,7 @@
     "uwb:setup-network": "node --experimental-strip-types scripts/uwb-setup-network.ts",
     "uwb:survey": "node --experimental-strip-types scripts/uwb-survey.ts",
     "uwb:survey:demo": "npm run uwb:survey -- --simulate",
+    "gathering": "node --experimental-strip-types scripts/gathering.ts",
     "test:gathering": "node --experimental-strip-types --test tests/shared-world.test.ts && playwright test tests/browser/gathering.spec.ts",
     "test:survey": "node --experimental-strip-types --test tests/uwb-survey.test.ts"
   },

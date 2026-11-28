@@ -24,31 +24,20 @@
 
 1. 공유기에서 키오스크 PC에 고정 IP를 줍니다(예: `172.30.1.91`).
 2. Namecheap → `ururu.cloud` → Advanced DNS에서 A 기록을 넣습니다. Host `whistle`, Value 키오스크 PC의 IP.
-3. 인증서를 사용자 폴더로 복사합니다(`/etc/letsencrypt`의 키는 root만 읽습니다).
+3. 인증서 두 파일(`fullchain.pem`, `privkey.pem`)을 저장소의 `cert/` 폴더에 넣습니다(USB 등으로 옮기고, git에는 올리지 않습니다. `.gitignore`에 있습니다). 행사가 끝나면 지웁니다.
+4. 띄웁니다(리눅스·윈도우 같은 명령):
    ```sh
-   mkdir -p ~/whistle-cert
-   sudo cp /etc/letsencrypt/live/whistle.ururu.cloud/{fullchain,privkey}.pem ~/whistle-cert/
-   sudo chown $USER ~/whistle-cert/*.pem && chmod 600 ~/whistle-cert/privkey.pem
+   npm run gathering -- --config config/uwb.local.json   # 실제 태그
+   npm run gathering                                     # 가상 태그 4개로 시험
    ```
-4. 수신기(태그 수신·전파 + 공유 맵):
-   ```sh
-   npm run uwb:bridge -- --config config/uwb.local.json --ws-host 0.0.0.0 --udp-host 0.0.0.0 \
-     --shared .whistle-data/gathering.json \
-     --tls-cert ~/whistle-cert/fullchain.pem --tls-key ~/whistle-cert/privkey.pem
-   ```
-5. 페이지:
-   ```sh
-   npm run build
-   WHISTLE_TLS_CERT=~/whistle-cert/fullchain.pem WHISTLE_TLS_KEY=~/whistle-cert/privkey.pem npm start
-   ```
-   개발 중에는 같은 환경 변수로 `npx vite --host 0.0.0.0`를 띄워도 https가 됩니다.
-6. 주소(기본 포트 5173):
-   - 관람객: `https://whistle.ururu.cloud:5173/whistle/gathering/`
-   - 키오스크: 이 PC의 Chrome에서 `https://whistle.ururu.cloud:5173/whistle/gathering/kiosk/`. 전시장 칸의 수신기 주소가 `wss://whistle.ururu.cloud:5194`인지 보고(https로 열면 처음부터 그렇게 채워집니다. 예전에 `ws://`로 저장했다면 고칩니다) 매핑을 정합니다.
+   수신기(태그 수신·전파 + 공유 맵, `wss://…:5194`)와 페이지 서버(https, 5174)가 함께 뜹니다. 띄우기 전에 인증서와 도메인이 이 PC를 가리키는지 확인해 알려 줍니다. 공유 맵은 `.whistle-data/gathering.json`에 저장됩니다(지우고 다시 띄우면 새 맵). Ctrl+C로 둘 다 끕니다.
+5. 주소(포트를 붙입니다. 관람객에게는 QR로 줍니다):
+   - 관람객: `https://whistle.ururu.cloud:5174/whistle/gathering/`
+   - 키오스크: 이 PC의 Chrome에서 `https://whistle.ururu.cloud:5174/whistle/gathering/kiosk/`. 전시장 칸의 수신기 주소가 `wss://whistle.ururu.cloud:5194`인지 보고(https로 열면 처음부터 그렇게 채워집니다. 예전에 `ws://`로 저장했다면 고칩니다) 매핑을 정합니다.
    - 사운드 서버 PC:
      ```sh
      google-chrome --autoplay-policy=no-user-gesture-required --user-data-dir=/tmp/whistle-player-1 --no-first-run \
-       --app="https://whistle.ururu.cloud:5173/whistle/gathering/player/?tag=1"
+       --app="https://whistle.ururu.cloud:5174/whistle/gathering/player/?tag=1"
      ```
      https라서 `--unsafely-treat-insecure-origin-as-secure`는 필요 없습니다.
 
@@ -56,7 +45,7 @@
 
 ## 알아 둘 점
 
-- 인증서는 90일 동안 쓸 수 있습니다. 손으로 받은 인증서는 만료 전에 다시 받아 3번부터 반복합니다.
+- 인증서는 90일 동안 쓸 수 있습니다. 손으로 받은 인증서는 만료 전에 다시 받아 3번부터 반복합니다. 비밀 키(`privkey.pem`)는 공개 저장소에 올리지 않습니다.
 - 공유기나 DNS가 "공용 이름 → 사설 IP" 답을 막으면 폰에서 이름을 찾지 못합니다. 그때는 키오스크 PC에서 그 이름만 답하는 DNS(dnsmasq)를 띄우고 공유기의 DNS를 그쪽으로 지정합니다.
 - 인터넷이 끊기면 새로 오는 기기는 이름을 찾지 못합니다(이미 붙은 기기는 대개 계속 됩니다). 위의 키오스크 DNS를 쓰면 인터넷 없이도 됩니다.
 
