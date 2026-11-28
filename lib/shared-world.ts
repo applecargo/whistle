@@ -22,6 +22,36 @@ export type WorldPatch = {
 };
 export type SharedOp = { id: string; patch: WorldPatch };
 
+/** UWB 수신기(scripts/uwb/bridge.ts)의 공유 맵 길 */
+export const SHARED_PATH = "/shared";
+/** 몇 초마다 서버가 차례 번호와 지문을 보낸다 */
+export const SHARED_CHECK_MS = 3000;
+/** 서버 → 사람: 전체 맵 · 차례대로 적용할 조각 · 거절(내 조각을 버린다) · 점검 */
+export type SharedServerMessage =
+  | { type: "snapshot"; world: World; revision: number }
+  | { type: "op"; op: SharedOp; revision: number }
+  | { type: "reject"; id: string; message: string }
+  | { type: "check"; revision: number; hash: string };
+/** 사람 → 서버: 내 조각 · 전체 맵 다시 달라 */
+export type SharedClientMessage = { type: "op"; op: SharedOp } | { type: "sync" };
+
+const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+/** 사람이 보낸 메시지의 모양만 본다. 내용(맵으로서 맞는지)은 서버가 적용한 뒤 validateWorld로 본다 */
+export function parseSharedClient(text: string): SharedClientMessage {
+  const value: unknown = JSON.parse(text);
+  if (record(value) && value.type === "sync") return { type: "sync" };
+  if (!record(value) || value.type !== "op" || !record(value.op)) throw new Error("공유 맵 메시지 형식 오류");
+  const { id, patch } = value.op;
+  if (typeof id !== "string" || !id || id.length > 80 || !record(patch)) throw new Error("공유 맵 조각 형식 오류");
+  const keyed = (key: string) => patch[key] === undefined || (record(patch[key]) &&
+    Object.values(patch[key] as object).every(item => item === null || record(item)));
+  if (!["assets", "objects", "rules", "tiles"].every(keyed) || (patch.world !== undefined && !record(patch.world)) ||
+    (patch.fields !== undefined && !record(patch.fields)) || (patch.terrain !== undefined && !record(patch.terrain)) ||
+    Object.keys(patch).some(key => !["world", "fields", "terrain", "tiles", "assets", "objects", "rules"].includes(key)))
+    throw new Error("공유 맵 조각 형식 오류");
+  return { type: "op", op: { id, patch: patch as WorldPatch } };
+}
+
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const isEmpty = (patch: WorldPatch) => Object.keys(patch).length === 0;
 
@@ -112,6 +142,7 @@ export function worldHash(world: World): string {
  *   edit(next): 내가 고친 맵 → 보낼 조각(없으면 null)
  *   receive(op, revision): 서버가 돌린 조각. 차례가 비면 false(전체 맵을 다시 받아야 한다)
  *   reset(world, revision): 전체 맵을 받았다. 아직 돌아오지 않은 내 조각을 돌려준다(다시 보낸다)
+ *   reject(id): 서버가 거절한 내 조각을 버린다
  *   check(revision, hash): 서버 지문과 비교. 다르면 false
  */
 export function createSharedWorld(initial: World, createId: () => string) {
@@ -136,6 +167,10 @@ export function createSharedWorld(initial: World, createId: () => string) {
       pending = pending.filter(mine => mine.id !== op.id);
       refresh();
       return true;
+    },
+    reject(id: string) {
+      pending = pending.filter(mine => mine.id !== id);
+      refresh();
     },
     reset(world: World, at: number) {
       confirmed = world; revision = at;

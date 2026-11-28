@@ -4,6 +4,9 @@ import { HEARTBEAT_FRAME, HEARTBEAT_INTERVAL_MS, MAX_PACKET_BYTES, TRACKING_TIME
 import { parseMakerfabs } from "./input.ts";
 import { solvePosition, type BridgeConfig } from "../../lib/uwb/solver.ts";
 import { MAX_WORLD_BYTES, WORLD_PATH, parseWorldLink } from "../../lib/uwb/world-link.ts";
+import { SHARED_CHECK_MS, SHARED_PATH, parseSharedClient, type SharedServerMessage } from "../../lib/shared-world.ts";
+import type { World } from "../../lib/world.ts";
+import { createSharedRoom } from "./shared-room.ts";
 
 export function createProcessor(config: BridgeConfig, publish: (message: BridgeMessage) => void, rangesOnly = false) {
   const states = new Map<string, { inputSeq: number; lastInput: number; point: PositionMessage | null }>();
@@ -40,6 +43,8 @@ export function createProcessor(config: BridgeConfig, publish: (message: BridgeM
 
 export async function startBridge(config: BridgeConfig, options: {
   wsPort?: number; wsHost?: string; udpPort?: number; udpHost?: string; log?: (message: string) => void; rangesOnly?: boolean;
+  /** 공유 맵(gathering, SHARED_PATH)을 연다: 처음 맵과 바뀔 때마다 부를 저장 */
+  shared?: { world: World; save?: (world: World) => void };
 } = {}) {
   const log = options.log ?? console.log;
   // wsHost: 기본은 이 PC만(127.0.0.1). 0.0.0.0이면 공유기의 다른 PC(플레이어)도 붙는다.
@@ -67,12 +72,20 @@ export async function startBridge(config: BridgeConfig, options: {
   const maxBuffered = MAX_PACKET_BYTES * 4;
   let deliveryTimer: ReturnType<typeof setInterval> | undefined;
   let lastWorld: string | undefined;
+  // 공유 맵 길(SHARED_PATH, lib/shared-world.ts): 여러 사람이 맵 하나를 고친다. 서버 순서로 모두에게 돌린다
+  const room = options.shared ? createSharedRoom(options.shared.world, options.shared.save) : null;
+  const sharedClients = new Set<WebSocket>();
+  const sendShared = (client: WebSocket, message: SharedServerMessage) => {
+    if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(message));
+  };
+  let checkTimer: ReturnType<typeof setInterval> | undefined;
   const udp = createSocket("udp4");
   let closed = false;
   const close = async () => {
     if (closed) return;
     closed = true;
     clearInterval(deliveryTimer);
+    clearInterval(checkTimer);
     for (const client of server.clients) client.terminate();
     await Promise.all([new Promise<void>((resolve) => server.close(() => resolve())),
       new Promise<void>((resolve) => { try { udp.close(() => resolve()); } catch { resolve(); } })]);
@@ -87,6 +100,23 @@ export async function startBridge(config: BridgeConfig, options: {
   server.on("connection", (client, req) => {
     client.on("error", () => client.terminate());
     const url = new URL(req.url ?? "/", "http://x");
+    if (url.pathname === SHARED_PATH) {
+      if (!room) { client.close(1008, "공유 맵이 꺼져 있습니다."); return; }
+      sharedClients.add(client);
+      client.on("close", () => sharedClients.delete(client));
+      sendShared(client, room.snapshot());
+      client.on("message", (data, binary) => {
+        try {
+          if (binary) throw new Error("글자 메시지만 받습니다.");
+          const message = parseSharedClient(data.toString());
+          if (message.type === "sync") { sendShared(client, room.snapshot()); return; }
+          const result = room.apply(message.op);
+          if (!result.ok) { sendShared(client, result.message); log(`공유 맵 조각 거절: ${(result.message as { message: string }).message}`); return; }
+          for (const other of sharedClients) for (const item of result.messages) sendShared(other, item);
+        } catch (error) { log(`공유 맵 메시지 무시: ${(error as Error).message}`); sendShared(client, room.snapshot()); }
+      });
+      return;
+    }
     if (url.pathname !== WORLD_PATH) {
       const id = url.searchParams.get("player");
       const tag = id !== null && config.tags.includes(id) ? id : null;
@@ -125,6 +155,10 @@ export async function startBridge(config: BridgeConfig, options: {
       if (now - frame.at < TRACKING_TIMEOUT_MS) client.send(frame.text);
     }
   }
+  if (room) checkTimer = setInterval(() => {
+    const check = room.check();
+    for (const client of sharedClients) sendShared(client, check);
+  }, SHARED_CHECK_MS);
   deliveryTimer = setInterval(() => {
     const now = Date.now();
     for (const [client, sub] of subscribers) {

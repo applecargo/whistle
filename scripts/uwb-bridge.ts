@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { SerialPort } from "serialport";
 import { parseConfig } from "../lib/uwb/solver.ts";
@@ -7,6 +8,29 @@ import { startBridge } from "./uwb/bridge.ts";
 import { WORLD_PATH } from "../lib/uwb/world-link.ts";
 import { attachLines, parseMakerfabs } from "./uwb/input.ts";
 import { startSimulator } from "./uwb/simulator.ts";
+import { SHARED_PATH } from "../lib/shared-world.ts";
+import { validateWorld, type World } from "../lib/world.ts";
+import { createTerrainWorld } from "../lib/create-world.ts";
+
+/** 공유 맵 파일: 있으면 이어서 쓰고, 없으면 새 맵. 바뀌면 0.5초 모아서 저장(임시 파일 → 이름 바꾸기) */
+async function sharedFile(path: string) {
+  let world: World;
+  try { world = validateWorld(JSON.parse(await readFile(path, "utf8"))); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`공유 맵 파일을 읽을 수 없습니다: ${(error as Error).message}`);
+    world = createTerrainWorld();
+  }
+  await mkdir(dirname(path), { recursive: true });
+  let timer: ReturnType<typeof setTimeout> | undefined, latest: World | undefined, writing = Promise.resolve();
+  const flush = () => {
+    timer = undefined;
+    const data = JSON.stringify(latest);
+    writing = writing.then(async () => { await writeFile(path + ".tmp", data); await rename(path + ".tmp", path); })
+      .catch((error) => console.error(`공유 맵 저장 실패: ${(error as Error).message}`));
+  };
+  return { world, save: (next: World) => { latest = next; timer ??= setTimeout(flush, 500); },
+    close: async () => { if (timer) { clearTimeout(timer); flush(); } await writing; } };
+}
 
 async function main() {
   const { values } = parseArgs({ options: {
@@ -14,10 +38,10 @@ async function main() {
     serial: { type: "string" }, baud: { type: "string", default: "115200" }, format: { type: "string", default: "makerfabs" },
     "list-ports": { type: "boolean" }, "ws-port": { type: "string", default: "5194" }, "ws-host": { type: "string", default: "127.0.0.1" },
     "udp-port": { type: "string", default: "5195" }, "udp-host": { type: "string", default: "127.0.0.1" },
-    help: { type: "boolean" }, "ranges-only": { type: "boolean" },
+    help: { type: "boolean" }, "ranges-only": { type: "boolean" }, shared: { type: "string" },
   } });
   if (values.help) {
-    console.log("npm run uwb:bridge -- [--simulate | --serial PATH] [--format makerfabs|json] [--config FILE] [--udp-host IP] [--udp-port 5195] [--ws-port 5194] [--ws-host 0.0.0.0] [--baud 115200] [--list-ports] [--ranges-only]");
+    console.log("npm run uwb:bridge -- [--simulate | --serial PATH] [--format makerfabs|json] [--config FILE] [--udp-host IP] [--udp-port 5195] [--ws-port 5194] [--ws-host 0.0.0.0] [--baud 115200] [--list-ports] [--ranges-only] [--shared FILE]");
     return;
   }
   if (values["list-ports"]) { console.table(await SerialPort.list()); return; }
@@ -31,7 +55,8 @@ async function main() {
   const baudRate = Number(values.baud);
   if (!Number.isInteger(baudRate) || baudRate <= 0 || baudRate > 4_000_000) throw new Error("baud 값 오류");
   const config = parseConfig(JSON.parse(await readFile(values.config, "utf8")));
-  const bridge = await startBridge(config, { wsPort: portNumber(values["ws-port"]), wsHost: values["ws-host"], udpPort: portNumber(values["udp-port"]), udpHost: values["udp-host"], rangesOnly: values["ranges-only"] });
+  const shared = values.shared ? await sharedFile(values.shared) : undefined;
+  const bridge = await startBridge(config, { wsPort: portNumber(values["ws-port"]), wsHost: values["ws-host"], udpPort: portNumber(values["udp-port"]), udpHost: values["udp-host"], rangesOnly: values["ranges-only"], shared });
   let port: SerialPort | undefined;
   let detach: (() => void) | undefined;
   let stopSimulator: (() => void) | undefined;
@@ -42,6 +67,7 @@ async function main() {
     stopSimulator?.(); detach?.();
     if (port?.isOpen) await new Promise<void>((resolve) => port!.close(() => resolve()));
     await bridge.close();
+    await shared?.close();
   };
   process.once("SIGINT", () => { void stop(); });
   process.once("SIGTERM", () => { void stop(); });
@@ -60,7 +86,7 @@ async function main() {
     }
     if (values.simulate) stopSimulator = startSimulator(config, bridge.udpPort,
       values["udp-host"] === "0.0.0.0" ? "127.0.0.1" : values["udp-host"]);
-    console.log(`UWB → ws://${values["ws-host"]}:${bridge.wsPort} (맵: ${WORLD_PATH}) | UDP ${values["udp-host"]}:${bridge.udpPort}`);
+    console.log(`UWB → ws://${values["ws-host"]}:${bridge.wsPort} (맵: ${WORLD_PATH}${shared ? `, 공유 맵: ${SHARED_PATH} → ${values.shared}` : ""}) | UDP ${values["udp-host"]}:${bridge.udpPort}`);
     console.log(`${values.simulate ? "가상 거리 장비 10Hz" : values.serial ? `USB ${values.serial}` : "UDP 거리 수신 대기"} | 태그 ${config.tags.join(", ")} | ${values["ranges-only"] ? "거리 수신만 확인 · 좌표 계산 안 함" : config.mode === "2d" ? `높이 고정 ${config.fixedHeight}m` : "높이 UWB 계산"}`);
   } catch (error) { await stop(); throw error; }
 }

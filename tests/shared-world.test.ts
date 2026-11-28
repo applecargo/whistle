@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createTerrainWorld } from "../lib/create-world.ts";
 import { validateWorld, type World } from "../lib/world.ts";
-import { applyPatch, createSharedWorld, diffWorld, worldHash, type SharedOp } from "../lib/shared-world.ts";
+import { readFile } from "node:fs/promises";
+import { WebSocket } from "ws";
+import { applyPatch, createSharedWorld, diffWorld, worldHash, SHARED_CHECK_MS, SHARED_PATH, type SharedOp, type SharedServerMessage } from "../lib/shared-world.ts";
+import { createSharedRoom } from "../scripts/uwb/shared-room.ts";
+import { startBridge } from "../scripts/uwb/bridge.ts";
+import { parseConfig } from "../lib/uwb/solver.ts";
 
 const clone = (world: World): World => structuredClone(world);
 let next = 0;
@@ -127,4 +132,81 @@ test("a client whose copy drifted is caught by the hash check", () => {
   assert.equal(client.check(0, worldHash(initial)), false);
   client.reset(clone(initial), 0);
   assert.equal(client.check(0, worldHash(initial)), true);
+});
+
+// --- 서버: 공유 맵 방(scripts/uwb/shared-room.ts)과 수신기의 공유 맵 길 ---
+
+test("the room numbers what it applies, refuses what is not a map, and tidies things left without their material", () => {
+  const initial = createTerrainWorld(15);
+  initial.objects.push({ id: "uses-first", asset: initial.assets[0].id, x: 1, z: 1, rotation: 0, scale: 1 });
+  const saved: World[] = [], room = createSharedRoom(initial, world => saved.push(world));
+  const titled = clone(room.world); titled.title = "모두의 맵";
+  const ok = room.apply({ id: "a", patch: diffWorld(room.world, titled)! });
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.messages.map(m => m.type === "op" && [m.op.id, m.revision]), [["a", 1]]);
+  const broken = room.apply({ id: "b", patch: { tiles: { 0: { height: 0, surface: "lava" as never } } } });
+  assert.equal(broken.ok, false);
+  assert.deepEqual(!broken.ok && broken.message, { type: "reject", id: "b", message: (broken as { message: { message: string } }).message.message });
+  assert.equal(room.revision, 1, "거절한 것은 차례를 쓰지 않는다");
+  const removed = clone(room.world); removed.assets = removed.assets.filter(asset => asset.id !== initial.assets[0].id);
+  const tidy = room.apply({ id: "c", patch: { assets: diffWorld(room.world, removed)!.assets } });
+  assert.ok(tidy.ok);
+  assert.deepEqual(tidy.messages.map(m => m.type === "op" && m.revision), [2, 3], "지운 조각 + 서버의 정리 조각");
+  assert.equal(room.world.objects.some(o => o.id === "uses-first"), false);
+  assert.doesNotThrow(() => validateWorld(room.world));
+  assert.equal(saved.length, 2);
+  assert.equal(saved.at(-1), room.world);
+});
+
+test("the bridge's shared path: snapshot on join, everyone gets ops in server order, refusals go back to the sender", async (t) => {
+  const config = parseConfig(JSON.parse(await readFile(new URL("../config/uwb.example.json", import.meta.url), "utf8")));
+  const saved: World[] = [];
+  const bridge = await startBridge(config, { wsPort: 0, udpPort: 0, log: () => {}, shared: { world: createTerrainWorld(16), save: w => saved.push(w) } });
+  t.after(() => bridge.close());
+  const join = async () => {
+    const socket = new WebSocket(`ws://127.0.0.1:${bridge.wsPort}${SHARED_PATH}`);
+    t.after(() => socket.terminate());
+    const inbox: SharedServerMessage[] = [];
+    socket.on("message", data => inbox.push(JSON.parse(data.toString())));
+    const until = async (find: (m: SharedServerMessage) => boolean, ms = 3000) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) { const hit = inbox.find(find); if (hit) return hit; await new Promise(r => setTimeout(r, 20)); }
+      throw new Error("메시지가 오지 않았습니다");
+    };
+    const snapshot = await until(m => m.type === "snapshot") as Extract<SharedServerMessage, { type: "snapshot" }>;
+    return { socket, inbox, until, doc: createSharedWorld(snapshot.world, ids), snapshot };
+  };
+  const a = await join(), b = await join();
+  a.doc.reset(a.snapshot.world, a.snapshot.revision); b.doc.reset(b.snapshot.world, b.snapshot.revision);
+  const edit = clone(a.doc.world); edit.title = "같이 만든 맵"; edit.terrain!.tiles[2].surface = "soft";
+  const op = a.doc.edit(edit)!;
+  a.socket.send(JSON.stringify({ type: "op", op }));
+  for (const who of [a, b]) {
+    const message = await who.until(m => m.type === "op" && m.op.id === op.id) as Extract<SharedServerMessage, { type: "op" }>;
+    assert.equal(message.revision, 1);
+    assert.equal(who.doc.receive(message.op, message.revision), true);
+    assert.equal(who.doc.world.title, "같이 만든 맵");
+  }
+  assert.equal(a.doc.pending, 0);
+  b.socket.send(JSON.stringify({ type: "op", op: { id: "bad", patch: { fields: { size: -1 } } } }));
+  await b.until(m => m.type === "reject" && m.id === "bad");
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(a.inbox.some(m => m.type === "reject"), false, "거절은 보낸 사람에게만");
+  b.socket.send("not json");
+  assert.equal((await b.until(m => m.type === "snapshot" && m.revision === 1)).type, "snapshot", "읽지 못하면 전체 맵을 다시 준다");
+  const late = await join();
+  assert.equal(late.snapshot.revision, 1);
+  assert.equal(late.snapshot.world.title, "같이 만든 맵");
+  const check = await late.until(m => m.type === "check", SHARED_CHECK_MS + 1000) as Extract<SharedServerMessage, { type: "check" }>;
+  assert.equal(check.hash, worldHash(a.doc.world));
+  assert.equal(saved.at(-1)!.title, "같이 만든 맵");
+});
+
+test("the shared path is closed unless the bridge was started with a shared map", async (t) => {
+  const config = parseConfig(JSON.parse(await readFile(new URL("../config/uwb.example.json", import.meta.url), "utf8")));
+  const bridge = await startBridge(config, { wsPort: 0, udpPort: 0, log: () => {} });
+  t.after(() => bridge.close());
+  const socket = new WebSocket(`ws://127.0.0.1:${bridge.wsPort}${SHARED_PATH}`);
+  const [code] = await new Promise<[number]>(resolve => socket.on("close", code => resolve([code])));
+  assert.equal(code, 1008);
 });
