@@ -103,6 +103,8 @@ const audioFolder = (): Plugin => ({
 export default defineConfig({
   base: "/whistle/",
   // WHISTLE_TLS_CERT·WHISTLE_TLS_KEY가 있으면 https(모임 페이지를 폰에서 열 때, docs/gathering.md)
+  // 압축 worker가 처음 부를 때에야 vite가 인코더를 묶으면(재최적화) 그 첫 업로드가 "압축할 수 없습니다"로 실패한다. 시작할 때 미리 묶는다
+  optimizeDeps: { include: ["@breezystack/lamejs"] },
   // WHISTLE_HOST: 도메인으로 열 때 그 이름을 허락한다(vite는 IP·localhost 말고는 웹소켓을 거절해 패치 실시간 반영이 끊긴다)
   server: { headers: isolation, watch: { ignored: ["**/output/**", "**/.whistle-data/**"] },
     ...(process.env.WHISTLE_HOST ? { allowedHosts: [process.env.WHISTLE_HOST] } : {}),
