@@ -168,7 +168,7 @@ export function EditorBoard({
                     style={{ marginLeft: offset, marginTop: -offset, zIndex: 5 + layer }}
                     onPointerDown={e => { if (!placingStart && !placingAsset) e.stopPropagation(); }}
                     onClick={e => { if (!placingStart && !placingAsset) { e.stopPropagation(); onOpenSymbol(i, placed.id); } }}>
-                    {asset.sound ? <SoundGlyph color={asset.glyphColor ?? asset.color} /> : <SiteGlyph kind={kind} filled={!!asset?.image || !!asset?.text?.trim()} color={asset.glyphColor ?? asset.color} />}
+                    {asset.sound ? <SoundGlyph color={asset.glyphColor ?? asset.color} seed={asset.id} /> : <SiteGlyph kind={kind} filled={!!asset?.image || !!asset?.text?.trim()} color={asset.glyphColor ?? asset.color} />}
                   </span>;
                 })}
                 {!!actor?.marks.length && (

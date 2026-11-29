@@ -68,7 +68,7 @@ export function EditorPalette({ weather, timeOfDay, surface, terrainTool, placin
         <button data-symbol-asset={symbol.id} className={selectedSymbol === symbol.id ? "active" : ""}
           aria-pressed={selectedSymbol === symbol.id} aria-label={`${t("배치")}: ${symbol.text ?? symbol.name}`}
           onClick={() => onSelectSymbol(symbol.id)}>
-          {symbol.sound ? <span className="sound-symbol" title={symbol.name}><SoundGlyph color={symbol.glyphColor ?? symbol.color} /><span>{symbol.name}</span></span> : symbol.text !== undefined ? <span style={{ color: symbol.textColor }}>{symbol.text.slice(0, 2)}</span> : <img src={symbol.image} alt="" />}
+          {symbol.sound ? <span className="sound-symbol" title={symbol.name}><SoundGlyph color={symbol.glyphColor ?? symbol.color} seed={symbol.id} /><span>{symbol.name}</span></span> : symbol.text !== undefined ? <span style={{ color: symbol.textColor }}>{symbol.text.slice(0, 2)}</span> : <img src={symbol.image} alt="" />}
         </button>
         {selectedSymbol === symbol.id && <button className="symbol-edit" aria-label={t("편집")} onClick={() => onEditSymbol(symbol.id)}>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true"><path d="m3 10 7-7 3 3-7 7-4 1zM9 4l3 3" /></svg>

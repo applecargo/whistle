@@ -368,6 +368,12 @@ export default function Scene({
     scene.add(meetingScene.group);
     const symbolExperience = makeSymbolExperience();
     const contentPresentation = makeContentPresentation();
+    // 사운드 자리: 작은 흰 구와 옅은 빛무리(눈높이보다 낮게 띄워 하늘이 아니라 땅을 배경으로 보이게). 빛을 받지 않아 어두울 때도 밝게 보인다
+    const soundMarks = new THREE.Group();
+    scene.add(soundMarks);
+    const soundCore = new THREE.SphereGeometry(.12, 12, 8), soundGlow = new THREE.SphereGeometry(.3, 12, 8);
+    const soundCoreMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+    const soundGlowMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .25, depthWrite: false, fog: false });
     let pointerStart: {id: number; x: number; y: number; time: number; moved: boolean} | null = null;
     let falling: { originY: number; elapsed: number } | null = null;
     let jump: ReturnType<typeof launchJump> | null = null;
@@ -481,6 +487,14 @@ export default function Scene({
           spark.visible = a.marks.length > 0;
           spark.rotation.y = performance.now() * 0.001;
         }
+      }
+      soundMarks.clear();
+      for (const a of actors.current) {
+        if (a.removed || !worldRef.current.assets.find(s => s.id === a.asset)?.sound) continue;
+        const mark = new THREE.Mesh(soundCore, soundCoreMaterial);
+        mark.add(new THREE.Mesh(soundGlow, soundGlowMaterial));
+        mark.position.set(toScene(a.x), (floorHeight(worldRef.current, a.x, a.z, structures) ?? a.site?.height ?? 0) + .6, toScene(a.z));
+        soundMarks.add(mark);
       }
       const ids = new Set(actors.current.filter(a => { const asset = worldRef.current.assets.find(asset => asset.id === a.asset); return asset?.image || asset?.text?.trim(); }).map(a => a.id));
       for (const [id, m] of models.current) {
@@ -1032,6 +1046,7 @@ export default function Scene({
       pixelRenderer?.dispose();
       fragment?.dispose();
       disposeGroup(scene);
+      for (const resource of [soundCore, soundGlow, soundCoreMaterial, soundGlowMaterial]) resource.dispose();
       renderer.dispose();
       renderer.domElement.remove();
       models.current.clear();
