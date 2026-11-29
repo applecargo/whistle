@@ -627,7 +627,7 @@ test("relative terrain edits preserve material, clamp repeated edits and disting
   assert.deepEqual(editTile(hole, "raise", "plain"), hole);
   assert.deepEqual(editTile(hole, "lower", "plain"), hole);
   assert.deepEqual(editTile(hole, "hole", "plain"), tile);
-  assert.deepEqual(editTile(hole, "surface", "soft"), { height: -1, surface: "soft", hole: false });
+  assert.deepEqual(editTile(hole, "surface", "soft"), { height: MIN_HEIGHT, surface: "soft", hole: false });
   const legacy = {height: -1, surface: "plain" as const};
   assert.equal(isHole(legacy), true);
   assert.deepEqual(editTile(legacy, "surface", "soft"), {height: 0, surface: "soft", hole: false});
@@ -635,6 +635,7 @@ test("relative terrain edits preserve material, clamp repeated edits and disting
 
 test("negative ground stays walkable and survives saves while old holes remain holes", async () => {
   const {floorHeight} = await import("../lib/terrain.ts");
+  const { MIN_HEIGHT } = await import("../lib/tile.ts");
   const w = empty();
   const index = w.start.z * w.size + w.start.x;
   w.terrain!.tiles[index] = {height: -1, surface: "plain", hole: false};
@@ -646,7 +647,7 @@ test("negative ground stays walkable and survives saves while old holes remain h
   assert.equal(floorHeight(saved, 0, 0), null);
   assert.equal(floorHeight(saved, 1, 0), 6 * LEVEL);
   assert.ok(deriveStructures(saved).some(s => s.kind === "stairs" && s.height === -1));
-  for (const height of [-2, 7, 1.5, Infinity]) {
+  for (const height of [MIN_HEIGHT - 1, 7, 1.5, Infinity]) {
     const invalid = clone(saved);
     invalid.terrain!.tiles[1].height = height;
     assert.throws(() => validateWorld(invalid));

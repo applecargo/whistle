@@ -1,6 +1,6 @@
 import type { Tile, Surface } from "./terrain.ts";
 
-export const MIN_HEIGHT = -1;
+export const MIN_HEIGHT = -5;
 export const MAX_HEIGHT = 6;
 export type TerrainTool = "surface" | "raise" | "lower" | "hole" | "erase";
 
