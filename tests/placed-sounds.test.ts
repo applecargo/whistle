@@ -5,7 +5,7 @@ import { MAX_CONTENT_COUNT } from "../lib/content-limits.ts";
 import { flatTerrain } from "../lib/terrain.ts";
 import { createPlacedSounds, nearbySounds } from "../lib/audio/placed-sounds.ts";
 import { wavFile, type PlaySound } from "../lib/audio/pd-sounds.ts";
-import { SOUND_RADIUS, validRecording, type Recording } from "../lib/audio/recording.ts";
+import { GATHERING_SOUND_VOICES, MAX_SOUND_VOICES, SOUND_RADIUS, validRecording, type Recording } from "../lib/audio/recording.ts";
 import type { PlayerAudioFrame } from "../lib/audio/game-parameters.ts";
 import type { PatchHandle, SoundscapeSource } from "../lib/audio/soundscape.ts";
 import { toScene } from "../lib/audio/terrain-sources.ts";
@@ -93,15 +93,40 @@ test("distance reduces volume; the source sits on its tile like a region (direct
   audio.stop();
 });
 
-test("only three nearby voices play and stop on exit", async () => {
+/** 서로 다른 소리 count개를 한 자리씩 */
+function worldWithDistinctSounds(count: number) {
+  const world = worldWithSounds(count);
+  world.objects.forEach((object, i) => {
+    world.assets.push({ id: `recording${i}`, name: `Sound ${i}`, shape: "sphere", color: "#111111", solid: false, sound: { ...sound } });
+    object.asset = `recording${i}`;
+  });
+  return world;
+}
+
+test("the same sound placed in many cells plays once, at its nearest cell", async () => {
   const world = worldWithSounds(5), actors = createSimulation(world).actors, probe = scapeProbe();
   const audio = createPlacedSounds(probe.scape, probe.play);
   audio.update(world, actors, player); await flush();
-  assert.deepEqual(probe.state(), { plays: 3, active: 3 });
+  assert.deepEqual(probe.state(), { plays: 1, active: 1 });
+  assert.equal(audio.snapshot()[0].id, nearbySounds(world, actors, player)[0].id);
+});
+
+test("gathering voices: up to the given number of different sounds", async () => {
+  const world = worldWithDistinctSounds(5), actors = createSimulation(world).actors, probe = scapeProbe();
+  const audio = createPlacedSounds(probe.scape, probe.play, undefined, GATHERING_SOUND_VOICES);
+  audio.update(world, actors, player); await flush();
+  assert.equal(probe.state().active, Math.min(5, GATHERING_SOUND_VOICES));
+});
+
+test("only MAX_SOUND_VOICES nearby voices play and stop on exit", async () => {
+  const world = worldWithDistinctSounds(5), actors = createSimulation(world).actors, probe = scapeProbe();
+  const audio = createPlacedSounds(probe.scape, probe.play);
+  audio.update(world, actors, player); await flush();
+  assert.deepEqual(probe.state(), { plays: MAX_SOUND_VOICES, active: MAX_SOUND_VOICES });
   audio.update(world, actors, { ...player, x: 0, z: 0 });
   assert.equal(probe.state().active, 0);
   audio.update(world, actors, player); await flush();
-  assert.equal(probe.state().plays, 6);
+  assert.equal(probe.state().plays, 2 * MAX_SOUND_VOICES);
   audio.stop(); assert.equal(probe.state().active, 0);
 });
 

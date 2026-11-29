@@ -33,13 +33,13 @@ export function nearbySounds(world: World, actors: Actor[], player: PlayerAudioF
 type Scape = Pick<Soundscape, "set" | "remove" | "activate" | "deactivate" | "snapshot">;
 
 /**
- * 가까운 배치 소리를 최대 MAX_SOUND_VOICES개 켠다. 영역과 같은 사운드스케이프 소스라 같은 길(gain → PannerNode·width)로 나간다.
+ * 가까운 배치 소리를 최대 MAX_SOUND_VOICES개 켠다(같은 소리는 가장 가까운 자리 하나만). 영역과 같은 사운드스케이프 소스라 같은 길(gain → PannerNode·width)로 나간다.
  * 음량·width는 PLACED_RULE(spatial-rule.ts).
  * 패치는 play(Pd 슬롯 placed_sound, pd-sounds.ts)가 띄운다. 위치는 소리가 놓인 칸, 높이는 귀 높이(좌우·앞뒤만).
  * "approach"는 한 번 재생하고(패치가 끝을 알린다), 반경을 벗어나야 다시 울린다.
  * 리스너는 영역 쪽(game-soundscape의 frame)이 프레임마다 옮긴다.
  */
-export function createPlacedSounds(scape: Scape, play: PlaySound, rules?: ReadonlyMap<string, Partial<SpatialRule>>) {
+export function createPlacedSounds(scape: Scape, play: PlaySound, rules?: ReadonlyMap<string, Partial<SpatialRule>>, voices = MAX_SOUND_VOICES) {
   /** 등록한 소스(액터 id) */
   const registered = new Set<string>();
   /** 지금 켠 소스(액터 id) */
@@ -71,8 +71,11 @@ export function createPlacedSounds(scape: Scape, play: PlaySound, rules?: Readon
         const item = candidates.find(item => item.id === id);
         if (!item || item.distance > item.radius + 0.5) played.delete(id);
       }
+      // 같은 소리를 여러 칸에 놓았으면 가장 가까운 자리 하나만: 자리 3개를 같은 소리가 차지하지 않고, 서로 다른 소리가 들리게
+      const chosen = new Set<Recording>();
       wanted = candidates.filter(item => item.gain > 0 && !failed.has(item.recording.data) &&
-        (item.recording.mode === "loop" || !played.has(item.id) || active.has(item.id))).slice(0, MAX_SOUND_VOICES);
+        (item.recording.mode === "loop" || !played.has(item.id) || active.has(item.id)) &&
+        !chosen.has(item.recording) && !!chosen.add(item.recording)).slice(0, voices);
       for (const id of active) if (!wanted.some(item => item.id === id)) off(id);
       for (const id of registered) if (!candidates.some(item => item.id === id)) { scape.remove(sourceId(id)); registered.delete(id); }
       const y = player.y + EAR_HEIGHT;

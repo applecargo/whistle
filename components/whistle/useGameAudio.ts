@@ -46,7 +46,7 @@ export type GameAudioDebug = {
   events: ReturnType<ReturnType<typeof createEventSources>["snapshot"]>;
 };
 
-export function useGameAudio(notify: (message: string) => void) {
+export function useGameAudio(notify: (message: string) => void, uploadsOnly = false) {
   const report = useRef(notify);
   report.current = notify;
   const controller = useRef<ReturnType<typeof createGameAudio> | null>(null);
@@ -64,7 +64,7 @@ export function useGameAudio(notify: (message: string) => void) {
     const failed = () => report.current("오디오를 시작하지 못했어요. 다음 클릭에서 다시 시도합니다.");
     const get = () => controller.current ??= createGameAudio(
       async () => {
-        const mix = await createGameMix(failed);
+        const mix = await createGameMix(failed, undefined, 1, uploadsOnly);
         mixRef.current = mix;
         recordings.current = mix.recordings;
         soundscape.current = mix.game;

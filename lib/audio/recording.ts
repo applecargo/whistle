@@ -1,6 +1,8 @@
 export const MAX_RECORDING_BYTES = 10_000_000;
 export const MAX_RECORDING_SECONDS = 60;
 export const MAX_SOUND_VOICES = 3;
+/** 모임(gathering): 지형 소리를 끄고 그 슬롯을 업로드 소리에 쓴다(Pd 슬롯 15 = 상호작용 3 + 이벤트 몇 개 + 이것) */
+export const GATHERING_SOUND_VOICES = 8;
 /** 업로드 소리가 들리는 거리(타일). 업로드 화면에서 고른다. 정하지 않은 소리는 기본값 */
 export const SOUND_RADIUS = { min: 1, max: 6, default: 2 };
 export const soundRadius = (recording: Recording) => recording.radius ?? SOUND_RADIUS.default;

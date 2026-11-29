@@ -160,7 +160,7 @@ export default function Lab({ exhibitionTag, player }: { exhibitionTag?: string;
         if (request === generation.current) setAudioError("페이지를 눌러 오디오를 시작하세요.");
       }, (bus, message) => {
         if (request === generation.current) setReceived((previous) => ({ ...previous, [bus]: message }));
-      }, exhibitionTag ? 0.25 : 1);
+      }, exhibitionTag ? 0.25 : 1, !!player?.shared);
       if (request !== generation.current) { await created.session.close(); return; }
       setAudioError("");
       mix.current = created;

@@ -102,7 +102,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 4200);
   }, []);
-  const audio = useGameAudio(notify);
+  const audio = useGameAudio(notify, gathering);
   const whistle = useMeetingWhistle(meeting, playing, player);
   const meetingReset = useRef(meeting.view.reset.id);
   useLayoutEffect(() => {

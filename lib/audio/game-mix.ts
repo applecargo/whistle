@@ -7,6 +7,7 @@ import { createGameSoundscape } from "./game-soundscape.ts";
 import { createEventSources } from "./event-sources.ts";
 import { parseRule, type SpatialRule } from "./spatial-rule.ts";
 import { DEFAULT_NEARBY } from "./terrain-sources.ts";
+import { GATHERING_SOUND_VOICES } from "./recording.ts";
 import type { PlayerAudioFrame } from "./game-parameters.ts";
 import { flatTerrain } from "../terrain.ts";
 import type { Actor, World } from "../world.ts";
@@ -37,7 +38,8 @@ const tilesOf = (world: World) => world.terrain?.tiles ?? flatTiles.get(world.si
 /** 소리 켜기를 이만큼(ms) 기다려도 안 되면 알린다(계속 기다리고, 다음 터치·키에서 켜진다: unlockAudio). */
 const RESUME_NOTICE_MS = 3000;
 
-export async function createGameMix(onBlocked: () => void, receive?: Parameters<typeof createInteractionSession>[1], outputLevel = 1) {
+/** uploadsOnly(모임): 지형 소리 영역은 켜지 않고(청취 위치는 그대로 따라감) 업로드 소리를 GATHERING_SOUND_VOICES개까지 */
+export async function createGameMix(onBlocked: () => void, receive?: Parameters<typeof createInteractionSession>[1], outputLevel = 1, uploadsOnly = false) {
   const started = performance.now();
   const hint = latencyHint();
   const engine = await openEngine(BASE, { latencyHint: hint });
@@ -96,8 +98,8 @@ export async function createGameMix(onBlocked: () => void, receive?: Parameters<
       })),
     ];
     logAudio(`오디오 시작: ${context.sampleRate}Hz, 상호작용 패치 edit·player·event 준비됨 (${Math.round(performance.now() - started)}ms), 비상관 필터 ${diffuse ? "켬" : "끔"}, 지연 설정 ${hint} (${(context.baseLatency * 1000).toFixed(1)}ms)`);
-    const game = createGameSoundscape(scape, logAudio, DEFAULT_NEARBY, rules);
-    const recordings = createPlacedSounds(scape, createPdSounds(engine), rules);
+    const game = createGameSoundscape(scape, logAudio, uploadsOnly ? { ...DEFAULT_NEARBY, max: 0 } : DEFAULT_NEARBY, rules);
+    const recordings = createPlacedSounds(scape, createPdSounds(engine), rules, uploadsOnly ? GATHERING_SOUND_VOICES : undefined);
     return {
       context, hint, scape, game, recordings, events,
       worldFrame(frame: PlayerAudioFrame, world: World, actors?: Actor[], derivation?: WorldDerivation) {
