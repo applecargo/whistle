@@ -4,7 +4,7 @@
 //   엔진 디스크에 쓰고, whistle-sound-bank로 "<이름> <경로>"를 보낸다. main.pd 안의 [pd sound_bank]가 [pd sounds]에
 //   <이름>-L, <이름>-R 배열을 만들고 한 번 읽는다. 영역을 나갔다 들어와도 다시 읽지 않는다. 다른 필터도 같은 배열을 쓸 수 있다.
 // - 재생 하나 = 슬롯 하나(placed_sound.pd): "set <이름>-L <이름>-R"(모노면 -L만)을 보낸다. 어떻게 재생할지는 패치가 정한다
-//   (지금은 array_player~로, 가까우면 느리게 멀면 빠르게. paulstretch~ 버전은 placed_sound_paulstretch_example.pd).
+//   (지금은 array_player~로 올린 소리 그대로. 거리로 빠르기를 바꾸던 예전 버전은 placed_sound_rate_example.pd, paulstretch~ 버전은 placed_sound_paulstretch_example.pd).
 // - wav 파일은 페이지가 살아 있는 동안 둔다(main.pd를 다시 열면 [pd sound_bank]가 다시 읽는다).
 import type { PdEngine, PdMessage } from "./pd-runtime.ts";
 import type { Recording } from "./recording.ts";
