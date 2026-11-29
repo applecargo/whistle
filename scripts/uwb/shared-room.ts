@@ -37,6 +37,8 @@ export function createSharedRoom(initial: World, save: (world: World) => void = 
     },
     /** 키오스크가 정한 전시장 매핑(메모리에만: 키오스크가 붙을 때마다 다시 알린다) */
     setMapping(next: RoomMapping): SharedServerMessage { mapping = next; return { type: "mapping", mapping }; },
+    /** 키오스크가 정한 전시장 매핑(아직 없으면 null) */
+    mapping: () => mapping,
     check: (): SharedServerMessage => ({ type: "check", revision, hash: worldHash(world) }),
     /** 적용했으면 모두에게 돌릴 메시지들, 거절했으면 보낸 사람에게 줄 거절 */
     apply(op: SharedOp): { ok: true; messages: SharedServerMessage[] } | { ok: false; message: SharedServerMessage } {

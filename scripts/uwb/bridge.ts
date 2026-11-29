@@ -1,13 +1,17 @@
 import { createSocket } from "node:dgram";
 import { createServer as createHttpsServer } from "node:https";
 import { WebSocketServer, WebSocket } from "ws";
-import { HEARTBEAT_FRAME, HEARTBEAT_INTERVAL_MS, MAX_PACKET_BYTES, TRACKING_TIMEOUT_MS, parseRanges, type BridgeMessage, type PositionMessage, type RangePacket } from "../../lib/uwb/protocol.ts";
+import { HEARTBEAT_FRAME, HEARTBEAT_INTERVAL_MS, MAX_PACKET_BYTES, TRACKING_TIMEOUT_MS, parseBridgeMessage, parseRanges, type BridgeMessage, type PositionMessage, type RangePacket } from "../../lib/uwb/protocol.ts";
 import { parseMakerfabs } from "./input.ts";
 import { solvePosition, type BridgeConfig } from "../../lib/uwb/solver.ts";
 import { MAX_WORLD_BYTES, WORLD_PATH, parseWorldLink } from "../../lib/uwb/world-link.ts";
 import { SHARED_CHECK_MS, SHARED_PATH, parseSharedClient, type SharedServerMessage } from "../../lib/shared-world.ts";
 import type { World } from "../../lib/world.ts";
 import { createSharedRoom } from "./shared-room.ts";
+import { mapRoomPosition } from "../../lib/uwb-position.ts";
+
+/** 공유 맵에 매핑이 있으면: 매핑 사각형 밖 위치는 버리고, 안쪽 위치는 태그마다 최근 POSITION_AVERAGE개를 평균한다 */
+const POSITION_AVERAGE = 10, POSITION_STALE_MS = 1000;
 
 export function createProcessor(config: BridgeConfig, publish: (message: BridgeMessage) => void, rangesOnly = false) {
   const states = new Map<string, { inputSeq: number; lastInput: number; point: PositionMessage | null }>();
@@ -37,7 +41,7 @@ export function createProcessor(config: BridgeConfig, publish: (message: BridgeM
       publish(message);
     } catch (error) {
       state.point = null;
-      publish({ type: "invalid", tagId: packet.tagId, seq: ++seq, error: (error as Error).message });
+      publish({ type: "invalid", tagId: packet.tagId, seq: ++seq, error: (error as Error).message, ranges: packet.ranges });
     }
   };
 }
@@ -48,6 +52,8 @@ export async function startBridge(config: BridgeConfig, options: {
   shared?: { world: World; save?: (world: World) => void };
   /** 인증서를 주면 wss://로 연다(모임 페이지를 https로 열 때. 폰 브라우저는 https 페이지에서 ws://에 붙지 못한다) */
   tls?: { cert: string | Buffer; key: string | Buffer };
+  /** 다른 수신기(ws://IP:5194)의 위치를 읽기만 해서 그대로 내보낸다(그쪽 태그·앵커 설정으로 계산된 위치). 설정의 tags에 있는 태그만 */
+  relay?: string;
 } = {}) {
   const log = options.log ?? console.log;
   // wsHost: 기본은 이 PC만(127.0.0.1). 0.0.0.0이면 공유기의 다른 PC(플레이어)도 붙는다.
@@ -90,6 +96,8 @@ export async function startBridge(config: BridgeConfig, options: {
     closed = true;
     clearInterval(deliveryTimer);
     clearInterval(checkTimer);
+    clearTimeout(relayTimer);
+    relaySocket?.terminate();
     for (const client of server.clients) client.terminate();
     secure?.close();
     await Promise.all([new Promise<void>((resolve) => server.close(() => resolve())),
@@ -183,7 +191,21 @@ export async function startBridge(config: BridgeConfig, options: {
       }
     }
   }, 100);
-  const receive = createProcessor(config, (message) => {
+  const recent = new Map<string, { x: number; z: number; at: number }[]>();
+  const smooth = (message: BridgeMessage): BridgeMessage | null => {
+    const mapping = room?.mapping();
+    if (message.type !== "position" || !mapping) return message;
+    try { if (!mapRoomPosition(message, mapping, 1)) return null; } catch { return message; }
+    const now = Date.now();
+    const list = (recent.get(message.tagId) ?? []).filter((p) => now - p.at < POSITION_STALE_MS);
+    list.push({ x: message.x, z: message.z, at: now });
+    if (list.length > POSITION_AVERAGE) list.shift();
+    recent.set(message.tagId, list);
+    return { ...message, x: list.reduce((s, p) => s + p.x, 0) / list.length, z: list.reduce((s, p) => s + p.z, 0) / list.length };
+  };
+  const deliver = (raw: BridgeMessage) => {
+    const message = smooth(raw);
+    if (!message) return;
     const text = JSON.stringify(message);
     const now = Date.now();
     for (const [client, sub] of subscribers) {
@@ -198,7 +220,24 @@ export async function startBridge(config: BridgeConfig, options: {
         if (bytes < maxBuffered) flush(client, sub, now);
       }
     }
-  }, options.rangesOnly);
+  };
+  const receive = createProcessor(config, deliver, options.rangesOnly);
+  // 중계: 다른 수신기에 구독자로 붙어 읽기만 한다. 받은 시각은 이 PC 시계로 다시 찍는다(두 PC 시계가 다를 수 있다)
+  let relaySocket: WebSocket | undefined, relaySeq = 0, relayTimer: ReturnType<typeof setTimeout> | undefined;
+  const connectRelay = (url: string) => {
+    const socket = relaySocket = new WebSocket(url);
+    socket.on("open", () => log(`중계 연결: ${url}`));
+    socket.on("message", (data) => {
+      try {
+        const message = parseBridgeMessage(data.toString());
+        if ((message.type !== "position" && message.type !== "invalid") || !config.tags.includes(message.tagId)) return;
+        deliver(message.type === "position" ? { ...message, seq: ++relaySeq, receivedAt: Date.now() } : { ...message, seq: ++relaySeq });
+      } catch { /* 다른 메시지 */ }
+    });
+    socket.on("error", () => {});
+    socket.on("close", () => { if (!closed) { log(`중계 끊김: ${url} · 2초 뒤 다시 연결`); relayTimer = setTimeout(() => connectRelay(url), 2000); } });
+  };
+  if (options.relay) connectRelay(options.relay);
   const lastRaw = new Map<string, { seq: number; time: number }>();
   let lastWarning = -Infinity;
   udp.on("message", (buffer) => {

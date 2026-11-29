@@ -6,7 +6,9 @@ export type PositionMessage = Point & {
   type: "position"; tagId: string; seq: number; receivedAt: number;
   heightSource: "fixed" | "uwb"; residual: number; anchors: number;
 };
-export type InvalidMessage = { type: "invalid"; tagId: string; seq: number; error: string };
+export type InvalidMessage = { type: "invalid"; tagId: string; seq: number; error: string;
+  /** 계산에 쓰려던 태그의 원래 거리(진단용: 앵커 배치와 거리가 맞는지 보려고) */
+  ranges?: Range[] };
 export type BridgeMessage = PositionMessage | InvalidMessage | RangeMessage;
 export const TRACKING_TIMEOUT_MS = 1000;
 export const HEARTBEAT_FRAME = '{"type":"heartbeat"}';

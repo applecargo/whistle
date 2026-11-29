@@ -39,10 +39,10 @@ async function main() {
     "list-ports": { type: "boolean" }, "ws-port": { type: "string", default: "5194" }, "ws-host": { type: "string", default: "127.0.0.1" },
     "udp-port": { type: "string", default: "5195" }, "udp-host": { type: "string", default: "127.0.0.1" },
     help: { type: "boolean" }, "ranges-only": { type: "boolean" }, shared: { type: "string" },
-    "tls-cert": { type: "string" }, "tls-key": { type: "string" },
+    "tls-cert": { type: "string" }, "tls-key": { type: "string" }, relay: { type: "string" },
   } });
   if (values.help) {
-    console.log("npm run uwb:bridge -- [--simulate | --serial PATH] [--format makerfabs|json] [--config FILE] [--udp-host IP] [--udp-port 5195] [--ws-port 5194] [--ws-host 0.0.0.0] [--baud 115200] [--list-ports] [--ranges-only] [--shared FILE] [--tls-cert FILE --tls-key FILE]");
+    console.log("npm run uwb:bridge -- [--simulate | --serial PATH] [--format makerfabs|json] [--config FILE] [--udp-host IP] [--udp-port 5195] [--ws-port 5194] [--ws-host 0.0.0.0] [--baud 115200] [--list-ports] [--ranges-only] [--shared FILE] [--tls-cert FILE --tls-key FILE] [--relay ws://다른수신기:5194]");
     return;
   }
   if (values["list-ports"]) { console.table(await SerialPort.list()); return; }
@@ -59,7 +59,7 @@ async function main() {
   const shared = values.shared ? await sharedFile(values.shared) : undefined;
   if (!values["tls-cert"] !== !values["tls-key"]) throw new Error("--tls-cert와 --tls-key는 함께 주어야 합니다.");
   const tls = values["tls-cert"] ? { cert: await readFile(values["tls-cert"]), key: await readFile(values["tls-key"]!) } : undefined;
-  const bridge = await startBridge(config, { wsPort: portNumber(values["ws-port"]), wsHost: values["ws-host"], udpPort: portNumber(values["udp-port"]), udpHost: values["udp-host"], rangesOnly: values["ranges-only"], shared, tls });
+  const bridge = await startBridge(config, { wsPort: portNumber(values["ws-port"]), wsHost: values["ws-host"], udpPort: portNumber(values["udp-port"]), udpHost: values["udp-host"], rangesOnly: values["ranges-only"], shared, tls, relay: values.relay });
   let port: SerialPort | undefined;
   let detach: (() => void) | undefined;
   let stopSimulator: (() => void) | undefined;
