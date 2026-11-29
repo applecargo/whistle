@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { starterWorld, createSimulation, validateWorld } from "../lib/world.ts";
 import { MAX_CONTENT_COUNT } from "../lib/content-limits.ts";
+import { flatTerrain } from "../lib/terrain.ts";
 import { createPlacedSounds, nearbySounds } from "../lib/audio/placed-sounds.ts";
 import { wavFile, type PlaySound } from "../lib/audio/pd-sounds.ts";
 import { SOUND_RADIUS, validRecording, type Recording } from "../lib/audio/recording.ts";
@@ -104,14 +105,19 @@ test("only three nearby voices play and stop on exit", async () => {
   audio.stop(); assert.equal(probe.state().active, 0);
 });
 
-test("playing sounds get their distance and radius (tiles) each update", async () => {
-  const world = worldWithSounds(), actors = createSimulation(world).actors, probe = scapeProbe();
+test("playing sounds get their distance and radius (tiles) and the height of their cell each update", async () => {
+  const world = worldWithSounds(), probe = scapeProbe();
+  const placed = world.objects[0];
+  world.terrain = flatTerrain(world.size);
+  world.terrain.tiles[placed.z * world.size + placed.x] = { height: -3, surface: "plain", hole: false };
+  const actors = createSimulation(world).actors;
   const audio = createPlacedSounds(probe.scape, probe.play);
   audio.update(world, actors, player); await flush();
   audio.update(world, actors, player);
   const [item] = audio.snapshot();
   const radius = nearbySounds(world, actors, player)[0].radius;
-  assert.deepEqual(probe.sent, [`distance ${item.distance} ${radius}`, `distance ${item.distance} ${radius}`], "열 때 한 번, 다음 update에 한 번");
+  const sent = [`distance ${item.distance} ${radius}`, "height -3"];
+  assert.deepEqual(probe.sent, [...sent, ...sent], "열 때 한 번, 다음 update에 한 번");
 });
 
 test("a slot that opens late cannot play after stopping", async () => {

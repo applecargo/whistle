@@ -1,4 +1,5 @@
 import type { Actor, World } from "../world.ts";
+import { tileAt } from "../terrain.ts";
 import type { PlayerAudioFrame } from "./game-parameters.ts";
 import { MAX_SOUND_VOICES, soundRadius, type Recording } from "./recording.ts";
 import { PLACED_PATCH, type PlaySound } from "./pd-sounds.ts";
@@ -80,8 +81,8 @@ export function createPlacedSounds(scape: Scape, play: PlaySound, rules?: Readon
           id: sourceId(item.id), patch: PLACED_PATCH, start: starter(item),
           position: { x: toScene(item.x, player.size), y, z: toScene(item.z, player.size) },
           gain: item.gain, width: item.width,
-          // 플레이어까지 거리(타일)와 들리는 반경. 패치가 쓸 수 있다(지금 placed_sound.pd는 받기만 하고 쓰지 않는다)
-          messages: { [PLACED_BUS]: [["distance", item.distance, item.radius]] },
+          // 플레이어까지 거리(타일)와 들리는 반경(placed_sound.pd는 받기만 한다), 놓인 칸의 지형 높이(빠르기·음높이)
+          messages: { [PLACED_BUS]: [["distance", item.distance, item.radius], ["height", tileAt(world, item.x, item.z)?.height ?? 0]] },
         });
         registered.add(item.id);
         if (!active.has(item.id)) { active.add(item.id); scape.activate(sourceId(item.id)); }
