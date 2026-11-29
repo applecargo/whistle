@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { starterWorld, createSimulation, validateWorld } from "../lib/world.ts";
+import { MAX_CONTENT_COUNT } from "../lib/content-limits.ts";
 import { createPlacedSounds, nearbySounds } from "../lib/audio/placed-sounds.ts";
 import { wavFile, type PlaySound } from "../lib/audio/pd-sounds.ts";
 import { SOUND_RADIUS, validRecording, type Recording } from "../lib/audio/recording.ts";
@@ -71,7 +72,7 @@ test("recordings survive validation and reject URLs, malformed data, excessive d
   assert.deepEqual(validateWorld(world).assets.at(-1)?.sound, sound);
   for (const change of [{ data: "https://example.com/audio.mp3" }, { data: "data:audio/wav;base64,AAAA!" }, { duration: 61 }, { radius: NaN }, { volume: 2 }])
     assert.equal(validRecording({ ...sound, ...change }), false);
-  assert.throws(() => validateWorld(worldWithSounds(21)), /20개/);
+  assert.throws(() => validateWorld(worldWithSounds(MAX_CONTENT_COUNT + 1)), new RegExp(`${MAX_CONTENT_COUNT}개`));
   world.assets.at(-1)!.sound!.data = "data:audio/wav;base64,AAAA!";
   assert.throws(() => validateWorld(world), /사물 데이터/);
 });
@@ -181,13 +182,13 @@ for (const kind of ["image", "text", "sound"] as const) {
     const media = kind === "sound" ? { sound: { ...sound } }
       : { image: "data:image/png;base64,AAAA", ...(kind === "text" ? { text: "글" } : {}) };
     const asset = { id: "media", name: "1", shape: "sphere" as const, color: "#111111", solid: false, ...media };
-    for (let i = 0; i < 20; i++) world.assets.push({ ...asset, id: `media${i}` });
+    for (let i = 0; i < MAX_CONTENT_COUNT; i++) world.assets.push({ ...asset, id: `media${i}` });
     assert.doesNotThrow(() => validateWorld(world));
     world.assets.push(asset);
-    assert.throws(() => validateWorld(world), /20개/);
+    assert.throws(() => validateWorld(world), new RegExp(`${MAX_CONTENT_COUNT}개`));
     world.assets.pop();
-    for (let i = 0; i < 21; i++) world.objects.push({ id: `placed${i}`, asset: "media0", x: i % 12, z: Math.floor(i / 12), scale: 1, rotation: 0 });
-    assert.throws(() => validateWorld(world), /20개/);
+    for (let i = 0; i <= MAX_CONTENT_COUNT; i++) world.objects.push({ id: `placed${i}`, asset: "media0", x: i % 12, z: Math.floor(i / 12), scale: 1, rotation: 0 });
+    assert.throws(() => validateWorld(world), new RegExp(`${MAX_CONTENT_COUNT}개`));
     world.objects.pop();
     assert.doesNotThrow(() => validateWorld(world));
   });

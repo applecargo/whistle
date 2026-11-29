@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { contentLimitMessage, MAX_CONTENT_COUNT } from "@/lib/content-limits";
 
 type Language = "ko" | "en";
 const english: Record<string, string> = {
@@ -56,7 +57,7 @@ const english: Record<string, string> = {
   "사운드 파일을 읽을 수 없습니다.": "Could not read the sound file.",
   "사운드 길이가 1분을 초과했습니다.": "The sound exceeds 1 minute.",
   "사운드를 재생할 수 없습니다.": "Could not play the sound.",
-  "사운드는 최대 20개까지 사용할 수 있습니다.": "You can use up to 20 sounds.",
+  [contentLimitMessage.sound]: `You can use up to ${MAX_CONTENT_COUNT} sounds.`,
   풀: "Grass",
   나무: "Tree",
   물: "Water",
@@ -241,8 +242,8 @@ const english: Record<string, string> = {
   "지원하지 않는 파일 형식입니다.": "Unsupported file format.",
   "사운드를 압축할 수 없습니다.": "Could not compress the sound.",
   "사운드 처리 중": "Processing sound",
-  "이미지는 최대 20개까지 사용할 수 있습니다.": "You can use up to 20 images.",
-  "텍스트는 최대 20개까지 사용할 수 있습니다.": "You can use up to 20 text items.",
+  [contentLimitMessage.image]: `You can use up to ${MAX_CONTENT_COUNT} images.`,
+  [contentLimitMessage.text]: `You can use up to ${MAX_CONTENT_COUNT} text items.`,
   "저장 공간이 부족합니다.": "Storage is full.",
 
 };

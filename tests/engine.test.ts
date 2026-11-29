@@ -537,8 +537,9 @@ test("symbol colors stay saturated and unique at the full asset limit", async ()
   }
   assert.ok(world.assets.every(asset => asset.glyphColor === undefined));
   assert.equal(withSymbolColors(colored), colored);
-  assert.throws(() => validateWorld(JSON.parse(JSON.stringify(colored))), /20개/);
-  const allowed = { ...colored, assets: colored.assets.slice(0, 20) };
+  const { MAX_CONTENT_COUNT } = await import("../lib/content-limits.ts");
+  assert.throws(() => validateWorld(JSON.parse(JSON.stringify(colored))), new RegExp(`${MAX_CONTENT_COUNT}개`));
+  const allowed = { ...colored, assets: colored.assets.slice(0, MAX_CONTENT_COUNT) };
   assert.deepEqual(validateWorld(JSON.parse(JSON.stringify(allowed))).assets, allowed.assets);
   const first = randomSymbolColor([], () => 0);
   assert.notEqual(randomSymbolColor([first], () => 0), first);

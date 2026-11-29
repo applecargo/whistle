@@ -1,6 +1,6 @@
 import type { Asset, World } from "./world.ts";
 
-export const MAX_CONTENT_COUNT = 20;
+export const MAX_CONTENT_COUNT = 40;
 export const MAX_LIBRARY_SIZE = 250;
 export type ContentKind = "image" | "text" | "sound";
 export function contentKind(asset?: Asset): ContentKind | null {
@@ -9,9 +9,9 @@ export function contentKind(asset?: Asset): ContentKind | null {
   return asset?.image ? "image" : null;
 }
 export const contentLimitMessage = {
-  image: "이미지는 최대 20개까지 사용할 수 있습니다.",
-  text: "텍스트는 최대 20개까지 사용할 수 있습니다.",
-  sound: "사운드는 최대 20개까지 사용할 수 있습니다.",
+  image: `이미지는 최대 ${MAX_CONTENT_COUNT}개까지 사용할 수 있습니다.`,
+  text: `텍스트는 최대 ${MAX_CONTENT_COUNT}개까지 사용할 수 있습니다.`,
+  sound: `사운드는 최대 ${MAX_CONTENT_COUNT}개까지 사용할 수 있습니다.`,
 };
 export function validateContentCounts(world: World, libraryLimit = MAX_CONTENT_COUNT) {
   const kinds = new Map(world.assets.map(asset => [asset.id, contentKind(asset)]));

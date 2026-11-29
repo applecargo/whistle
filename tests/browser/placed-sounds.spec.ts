@@ -3,6 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { terrainFixtures } from "../terrain-fixtures";
 import { probePd, pdProbe, pdOutputRms, type PdProbe } from "./pd-probe";
 import { SOUND_RADIUS } from "../../lib/audio/recording";
+import { MAX_CONTENT_COUNT } from "../../lib/content-limits";
 
 test.setTimeout(180_000);
 
@@ -118,9 +119,9 @@ test("rejects large, invalid and long uploads without saving", async ({ page }) 
 
 test("sound placement limit and portable world file roundtrip", async ({ page }) => {
   await upload(page);
-  for (let i = 0; i < 21; i++) await page.locator(`[data-cell="${i}"]`).click();
-  await expect(page.locator("[data-symbol-site]")).toHaveCount(20);
-  await expect(page.locator(".toast")).toContainText("20개");
+  for (let i = 0; i <= MAX_CONTENT_COUNT; i++) await page.locator(`[data-cell="${i}"]`).click();
+  await expect(page.locator("[data-symbol-site]")).toHaveCount(MAX_CONTENT_COUNT);
+  await expect(page.locator(".toast")).toContainText(`${MAX_CONTENT_COUNT}개`);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "파일 저장", exact: true }).click();
   const path = await (await download).path();
