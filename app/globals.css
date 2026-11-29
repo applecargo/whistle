@@ -1410,25 +1410,37 @@ p {
   background: #fff;
   background-image: none;
 }
+/* 빈 칸: 가장 진한 그늘 칸(흰색에 검정 12%, #e0e0e0, EditorBoard의 environment-light)보다 어둡게 해서 섞이지 않게 */
 .paint-grid .tile-empty,
 .empty-swatch {
-  background: #eee;
+  background: #d4d4d4;
   box-shadow: none;
-  border: 1px dashed #d5d5d5;
+  border: 1px dashed #bcbcbc;
 }
 .paint-grid .tile-empty {
   border-width: 0 1px 1px 0;
   border-color: transparent;
   background-image:
-    repeating-linear-gradient(to right, #dedede 0 3px, transparent 3px 6px),
-    repeating-linear-gradient(to bottom, #dedede 0 3px, transparent 3px 6px);
+    repeating-linear-gradient(to right, #c2c2c2 0 3px, transparent 3px 6px),
+    repeating-linear-gradient(to bottom, #c2c2c2 0 3px, transparent 3px 6px);
   background-size: 100% .5px, .5px 100%;
   background-position: left bottom, right top;
   background-repeat: no-repeat;
   background-origin: border-box;
 }
-.paint-grid .tile-ground {
+/* 빈 칸이 아닌 칸(땅·구멍): 네 변 모두 실선. 칸은 오른쪽·아래만 그리므로, 위·왼쪽 선은 이웃 칸 테두리 자리(-1px)에 겹쳐 그린다(두 겹이 되지 않게) */
+.paint-grid .tile-ground,
+.paint-grid .tile-void {
+  border-style: solid;
   border-color: #aaa;
+}
+.paint-grid .grid-cell:not(.tile-empty)::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 0 -1px;
+  border-top: 1px solid #aaa;
+  border-left: 1px solid #aaa;
+  pointer-events: none;
 }
 .tile-height {
   position: absolute;

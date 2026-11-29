@@ -134,7 +134,7 @@ export function EditorBoard({
                 <span
                   className="environment-light"
                   aria-hidden="true"
-                  style={{ opacity: (1 - conditions.light) * 0.2 }}
+                  style={{ opacity: (1 - conditions.light) * 0.12 }} // 최대 12%: 빈 칸(#d4d4d4)보다 늘 밝게
                 />
                 {!isVoid(tile) && !effectCells.has(i) && (isHole(tile)
                   ? <HoleGlyph className="result-tile result-hole" />
