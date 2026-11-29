@@ -127,7 +127,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
   const {
     world, getWorld, deriveWorld, feedback, canUndo, canRedo,
     commit: updateWorld, edit: change, load: loadDocument,
-    undo: undoDocument, redo: redoDocument, paint: paintDocument, endStroke, receiveAssets, syncConnectionFootings,
+    undo: undoDocument, redo: redoDocument, paint: paintDocument, endStroke, cancelStroke, receiveAssets, syncConnectionFootings,
     receive: receiveDocument,
   } = useWorldDocument(initialWorld, resetSimulation);
   // 공유 맵(gathering): 맵은 수신기에 있다. 다른 사람의 수정은 오디오를 끊지 않고 맵과 사물만 새로 만든다
@@ -449,6 +449,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
             canRedo={canRedo}
             onPaint={paint}
             onEnd={endStroke}
+            onCancel={cancelStroke}
             onUndo={undo}
             onRedo={redo}
             overlay={kiosk ? <KioskPlayers players={link.players} size={world.size} /> : <MeetingOverlay meeting={visibleMeeting} />}

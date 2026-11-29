@@ -151,6 +151,14 @@ export function useWorldDocument(initialWorld: World, onChange: (world: World) =
   }, [applyWorld, commit, revealChanges]);
 
   const endStroke = useCallback(() => { strokeBase.current = null; }, []);
+  /** 끌어서 칠하던 것을 없던 일로: 시작 전 맵으로 돌리고, 시작할 때 넣은 되돌리기 기록도 뺀다 */
+  const cancelStroke = useCallback(() => {
+    const base = strokeBase.current;
+    strokeBase.current = null;
+    if (!base) return;
+    history.current.pop();
+    applyWorld(base);
+  }, [applyWorld]);
   /**
    * 공유 맵(gathering)에서 다른 사람이 고친 맵. 내 되돌리기 기록과 끌어서 칠하기의 시작점에도 같은 조각을 넣어,
    * 되돌리거나 칠하는 동안 남의 수정을 지우지 않게 한다. 조각이 없으면(맵 전체가 바뀜) 기록을 비운다.
@@ -193,6 +201,6 @@ export function useWorldDocument(initialWorld: World, onChange: (world: World) =
     world, getWorld, deriveWorld, feedback,
     canUndo: history.current.length > 0,
     canRedo: future.current.length > 0,
-    commit, edit, load, undo, redo, paint, endStroke, receiveAssets, syncConnectionFootings, receive,
+    commit, edit, load, undo, redo, paint, endStroke, cancelStroke, receiveAssets, syncConnectionFootings, receive,
   };
 }

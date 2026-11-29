@@ -29,6 +29,7 @@ type Props = {
   canRedo: boolean;
   onPaint: (cells: number[], erase: boolean) => void;
   onEnd: () => void;
+  onCancel: () => void;
   placingAsset: string | null;
   placingStart: boolean;
   /** 높이기·낮추기가 켜져 있다: 기호를 눌러도 편집 창을 열지 않고 칸(지형)을 바꾼다 */
@@ -42,7 +43,7 @@ type Props = {
 
 export function EditorBoard({
   world, actors, showSymbols = true, derivation, feedback, canHold, canUndo, canRedo,
-  onPaint, onEnd, placingAsset, placingStart, heightTool = false, onOpenSymbol, onUndo, onRedo,
+  onPaint, onEnd, onCancel, placingAsset, placingStart, heightTool = false, onOpenSymbol, onUndo, onRedo,
   portals = [],
   overlay,
 }: Props) {
@@ -92,6 +93,7 @@ export function EditorBoard({
           canHold={canHold}
           onPaint={onPaint}
           onEnd={onEnd}
+          onCancel={onCancel}
           onHold={onOpenSymbol}
           cellClass={(i) => {
             const tile = tileAt(

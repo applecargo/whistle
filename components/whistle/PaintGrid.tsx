@@ -9,6 +9,8 @@ type Props = {
   occupied: (i: number) => boolean;
   onPaint: (cells: number[], erase: boolean) => void;
   onEnd: () => void;
+  /** 끌던 손가락이 맵 밖으로 나갔다(화면을 넘기려던 것): 이번 붓질을 없던 일로 */
+  onCancel: () => void;
   onHold: (i: number) => void;
   canHold: boolean;
   overlay?: ReactNode;
@@ -69,8 +71,13 @@ export function PaintGrid(p: Props) {
         if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 7 && !g.moved)
           return;
         clearTimer();
-        g.moved = true;
         const r = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+          gesture.current = null;
+          p.onCancel();
+          return;
+        }
+        g.moved = true;
         const x = Math.max(
           0,
           Math.min(
