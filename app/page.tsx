@@ -202,7 +202,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
   }, [audio, loadDocument]);
   const handleImport = useCallback((imported: World) => {
     if(imported.size!==12){notify("12×12 맵을 사용합니다.");return;}
-    if (authoredMaterialCount(imported, sharedIds) > MEETING_MATERIAL_LIMIT) { notify(MEETING_MATERIAL_MESSAGE); return; }
+    if (!gathering && authoredMaterialCount(imported, sharedIds) > MEETING_MATERIAL_LIMIT) { notify(MEETING_MATERIAL_MESSAGE); return; }
     receivedMaterials.current=new Set([...(imported.receivedMaterialIds??[]),...imported.assets.filter(a=>a.received).map(a=>a.id)]);
     updateWorld(fixMeetingStart(imported));
     setSelected(null); setPlacingAsset(null); setShowMaker(false);
@@ -294,7 +294,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
   };
   const saveAsset = (asset: Asset) => {
     if (!world.assets.some(a=>a.id===asset.id) && world.assets.length >= MAX_LIBRARY_SIZE) { notify("재료 목록이 가득 찼습니다. 사용하지 않는 재료를 삭제해 주세요."); return; }
-    if (!world.assets.some(a => a.id === asset.id) && authoredMaterialCount(world, sharedIds) >= MEETING_MATERIAL_LIMIT) {
+    if (!gathering && !world.assets.some(a => a.id === asset.id) && authoredMaterialCount(world, sharedIds) >= MEETING_MATERIAL_LIMIT) {
       notify(MEETING_MATERIAL_MESSAGE); return;
     }
     if ((!asset.image && !asset.sound) || (contentType === "text" && !asset.text?.trim())) return;
