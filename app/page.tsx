@@ -215,7 +215,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
     [world, simulation, derivation, feedback, previewMeeting]);
   usePublishEditorPreview(exhibitionEditor && ready ? preview : null);
   const recordTrail = useLiveWorldPublisher(world, ready, simulation.actors, playKey);
-  const link = useKioskLink(kiosk, world, ready, !gathering);
+  const link = useKioskLink(kiosk, world, ready, !gathering, gathering ? [] : undefined);
   // 모임 키오스크(/gathering/kiosk/)는 키오스크에 적힌 수신기 주소로, 모임 페이지는 페이지 호스트의 수신기로 붙는다
   const shared = useSharedWorld(gathering, world, receiveShared, kiosk ? link.settings.bridge : undefined);
   useEffect(() => {

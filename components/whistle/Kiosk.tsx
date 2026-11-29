@@ -1,6 +1,6 @@
 // 키오스크(kiosk/index.html): UWB 다중 플레이어 전시에서 맵을 만드는 PC 한 대.
 // - 맵이 바뀔 때마다 통째로 UWB 수신기의 맵 길(lib/uwb/world-link.ts)로 보낸다. 플레이어 PC(player/index.html)가 받아 소리를 낸다.
-// - 수신기의 위치 길에서 태그를 받아 편집 격자 위에 표시한다(소리는 내지 않는다). 0~3은 늘 목록에 있고, 다른 번호(모임 태그 4·5 등)는 위치가 오면 더해진다.
+// - 수신기의 위치 길에서 태그를 받아 편집 격자 위에 표시한다(소리는 내지 않는다). fixedTags(전시: 0~3)는 늘 목록에 있고, 그 밖의 번호는 위치가 오면 더해진다(모임: 고정 목록 없이 들어온 태그만).
 // - 수신기 주소와 전시장 매핑(현실 m → 격자)은 여기서 정하고 맵과 함께 보낸다. 플레이어는 따로 정하지 않는다.
 import { useEffect, useRef, useState } from "react";
 import type { World } from "@/lib/world";
@@ -33,7 +33,7 @@ const urlOf = (bridge: string, path = "/") => {
 };
 
 /** relayWorld: 맵을 /world로 통째로 보낸다(전시 키오스크). 모임 키오스크는 맵이 공유 맵(/shared)에 있으니 끈다 */
-export function useKioskLink(enabled: boolean, world: World, ready: boolean, relayWorld = true) {
+export function useKioskLink(enabled: boolean, world: World, ready: boolean, relayWorld = true, fixedTags: string[] = TAGS) {
   const [settings, setSettingsState] = useState(readSettings);
   const setSettings = (next: Settings) => {
     setSettingsState(next);
@@ -67,7 +67,7 @@ export function useKioskLink(enabled: boolean, world: World, ready: boolean, rel
     if (!enabled) return;
     const timer = setInterval(() => {
       const { world, mapping, mappingValid } = current.current;
-      const tags = [...new Set([...TAGS, ...seen.current.keys()])].sort((a, b) => Number(a) - Number(b));
+      const tags = [...new Set([...fixedTags, ...seen.current.keys()])].sort((a, b) => Number(a) - Number(b));
       setPlayers(tags.map((tag) => {
         const last = seen.current.get(tag);
         if (!last || performance.now() - last.at > TRACKING_TIMEOUT_MS) return { tag, state: "none" };
