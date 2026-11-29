@@ -103,9 +103,11 @@ export function useWorldDocument(initialWorld: World, onChange: (world: World) =
     const next = copyDocument(strokeBase.current!);
     if (layer === "tiles") {
       next.terrain ??= flatTerrain(next.size);
-      // 물체가 놓인 칸은 지형을 바꾸지 않는다(물체가 같이 들리거나 빠지지 않게)
-      const occupied = new Set(strokeBase.current!.objects.map(o => o.z * next.size + o.x));
-      cells = cells.filter(i => !occupied.has(i));
+      // 물체가 놓인 칸은 지형 종류(칠하기·꺼짐·지우기)를 바꾸지 않는다. 높이기·낮추기는 먹고, 물체는 땅을 따라 움직인다
+      if (terrainTool !== "raise" && terrainTool !== "lower") {
+        const occupied = new Set(strokeBase.current!.objects.map(o => o.z * next.size + o.x));
+        cells = cells.filter(i => !occupied.has(i));
+      }
       const waterEdits = new Set<number>();
       if (terrainTool === "raise" || terrainTool === "lower") {
         for (const pond of deriveWorld(strokeBase.current!).environment.ponds) {
@@ -114,7 +116,6 @@ export function useWorldDocument(initialWorld: World, onChange: (world: World) =
             Math.round((pond.level + WATER_INSET) / LEVEL) + (terrainTool === "raise" ? 1 : -1)));
           for (const i of pond.cells) {
             waterEdits.add(i);
-            if (occupied.has(i)) continue;
             if (next.terrain.tiles[i].surface === "slick") next.terrain.tiles[i] = { ...next.terrain.tiles[i], height, hole: false };
           }
         }
