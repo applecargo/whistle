@@ -437,7 +437,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
           <EditorBoard
             world={world}
             actors={ownActors}
-            showSymbols={!kiosk}
+            showSymbols={!kiosk || gathering}
             derivation={derivation}
             feedback={feedback}
             placingAsset={activeAsset}
