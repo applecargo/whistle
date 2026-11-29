@@ -31,6 +31,8 @@ type Props = {
   onEnd: () => void;
   placingAsset: string | null;
   placingStart: boolean;
+  /** 높이기·낮추기가 켜져 있다: 기호를 눌러도 편집 창을 열지 않고 칸(지형)을 바꾼다 */
+  heightTool?: boolean;
   onOpenSymbol: (index: number, objectId?: string) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -40,7 +42,7 @@ type Props = {
 
 export function EditorBoard({
   world, actors, showSymbols = true, derivation, feedback, canHold, canUndo, canRedo,
-  onPaint, onEnd, placingAsset, placingStart, onOpenSymbol, onUndo, onRedo,
+  onPaint, onEnd, placingAsset, placingStart, heightTool = false, onOpenSymbol, onUndo, onRedo,
   portals = [],
   overlay,
 }: Props) {
@@ -166,8 +168,8 @@ export function EditorBoard({
                   const offset = (layer - (cellActors.length - 1) / 2) * Math.min(4, 12 / cellActors.length);
                   return <span key={placed.id} className="generated-site" data-symbol-site={placed.id}
                     style={{ marginLeft: offset, marginTop: -offset, zIndex: 5 + layer }}
-                    onPointerDown={e => { if (!placingStart && !placingAsset) e.stopPropagation(); }}
-                    onClick={e => { if (!placingStart && !placingAsset) { e.stopPropagation(); onOpenSymbol(i, placed.id); } }}>
+                    onPointerDown={e => { if (!placingStart && !placingAsset && !heightTool) e.stopPropagation(); }}
+                    onClick={e => { if (!placingStart && !placingAsset && !heightTool) { e.stopPropagation(); onOpenSymbol(i, placed.id); } }}>
                     {asset.sound ? <SoundGlyph color={asset.glyphColor ?? asset.color} seed={asset.id} /> : <SiteGlyph kind={kind} filled={!!asset?.image || !!asset?.text?.trim()} color={asset.glyphColor ?? asset.color} />}
                   </span>;
                 })}

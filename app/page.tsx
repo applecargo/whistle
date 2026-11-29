@@ -171,6 +171,8 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
   const symbols = world.assets.filter(asset => asset.image || asset.text?.trim() || asset.sound);
   const nextSoundName = String(Math.max(0, ...world.assets.filter(a => a.sound && /^[1-9]\d{0,5}$/.test(a.name)).map(a => Number(a.name))) + 1);
   const activeAsset = symbols.find(asset => asset.id === placingAsset)?.id ?? null;
+  // 높이기·낮추기가 켜져 있으면 기호가 놓인 칸을 눌러도 편집 창 대신 지형을 바꾼다
+  const heightTool = (terrainTool === "raise" || terrainTool === "lower") && !activeAsset && !placingStart;
   const createSymbol = (type: "image" | "text" | "sound") => {
     if (world.assets.length >= MAX_LIBRARY_SIZE) { notify("재료 목록이 가득 찼습니다. 사용하지 않는 재료를 삭제해 주세요."); return; }
     if (!gathering && authoredMaterialCount(world, sharedIds) >= MEETING_MATERIAL_LIMIT) {
@@ -424,7 +426,7 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
             media={gathering}
             extraTools={meeting.view.pendingMaterials > 0 ? <small role="status">보관 공간이 부족해 재료 {meeting.view.pendingMaterials}개가 대기 중입니다.</small> : undefined}
             onSelectSurface={next => { setPlacingStart(false); setPlacingAsset(null); setSurface(next); setTerrainTool("surface"); }}
-            onSelectTerrainTool={next => { setPlacingStart(false); setPlacingAsset(null); setTerrainTool(next); }}
+            onSelectTerrainTool={next => { setPlacingStart(false); setPlacingAsset(null); setTerrainTool(heightTool && next === terrainTool ? "surface" : next); }}
             onTimeOfDayChange={timeOfDay => change(w => { w.timeOfDay = timeOfDay; })}
             onWeatherChange={weather => change(w => { w.weather = weather; })}
             onCreateSymbol={createSymbol}
@@ -441,7 +443,8 @@ export default function Home({meeting,kiosk=false,exhibitionEditor=false,gatheri
             placingAsset={activeAsset}
             onOpenSymbol={openSymbolAt}
             placingStart={placingStart}
-            canHold={!placingStart}
+            canHold={!placingStart && !heightTool}
+            heightTool={heightTool}
             canUndo={canUndo}
             canRedo={canRedo}
             onPaint={paint}
