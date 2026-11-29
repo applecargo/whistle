@@ -103,7 +103,9 @@ const audioFolder = (): Plugin => ({
 export default defineConfig({
   base: "/whistle/",
   // WHISTLE_TLS_CERT·WHISTLE_TLS_KEY가 있으면 https(모임 페이지를 폰에서 열 때, docs/gathering.md)
+  // WHISTLE_HOST: 도메인으로 열 때 그 이름을 허락한다(vite는 IP·localhost 말고는 웹소켓을 거절해 패치 실시간 반영이 끊긴다)
   server: { headers: isolation, watch: { ignored: ["**/output/**", "**/.whistle-data/**"] },
+    ...(process.env.WHISTLE_HOST ? { allowedHosts: [process.env.WHISTLE_HOST] } : {}),
     ...(process.env.WHISTLE_TLS_CERT && process.env.WHISTLE_TLS_KEY
       ? { https: { cert: readFileSync(process.env.WHISTLE_TLS_CERT), key: readFileSync(process.env.WHISTLE_TLS_KEY) } } : {}) },
   preview: { headers: isolation },

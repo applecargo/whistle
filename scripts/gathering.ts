@@ -44,7 +44,7 @@ run("수신기", process.execPath, ["--experimental-strip-types", "scripts/uwb-b
   ...(values.config ? ["--config", values.config] : ["--simulate"]),
   "--ws-host", "0.0.0.0", "--udp-host", "0.0.0.0", "--ws-port", values["ws-port"],
   "--shared", values.shared, "--tls-cert", cert, "--tls-key", key]);
-run("페이지 서버", "npx", ["vite", "--host", "0.0.0.0", "--port", values["page-port"], "--strictPort"], { WHISTLE_TLS_CERT: cert, WHISTLE_TLS_KEY: key });
+run("페이지 서버", "npx", ["vite", "--host", "0.0.0.0", "--port", values["page-port"], "--strictPort"], { WHISTLE_TLS_CERT: cert, WHISTLE_TLS_KEY: key, WHISTLE_HOST: values.domain });
 
 const base = `https://${values.domain}:${values["page-port"]}/whistle/gathering`;
 console.log(`\n관람객(QR):  ${base}/\n키오스크:    ${base}/kiosk/   (수신기 주소 wss://${values.domain}:${values["ws-port"]})\n사운드 서버: ${base}/player/?tag=N`);
