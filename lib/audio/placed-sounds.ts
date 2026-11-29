@@ -80,7 +80,7 @@ export function createPlacedSounds(scape: Scape, play: PlaySound, rules?: Readon
           id: sourceId(item.id), patch: PLACED_PATCH, start: starter(item),
           position: { x: toScene(item.x, player.size), y, z: toScene(item.z, player.size) },
           gain: item.gain, width: item.width,
-          // 플레이어까지 거리(타일)와 들리는 반경. 패치가 재생 빠르기 등에 쓴다
+          // 플레이어까지 거리(타일)와 들리는 반경. 패치가 쓸 수 있다(지금 placed_sound.pd는 받기만 하고 쓰지 않는다)
           messages: { [PLACED_BUS]: [["distance", item.distance, item.radius]] },
         });
         registered.add(item.id);
