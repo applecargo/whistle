@@ -1,6 +1,7 @@
 import type { Asset, World } from "./world.ts";
 
-export const MAX_CONTENT_COUNT = 40;
+/** 이미지·텍스트·사운드 각각: 재료 수, 맵에 놓은 수 */
+export const MAX_CONTENT_COUNT = 80;
 export const MAX_LIBRARY_SIZE = 250;
 export type ContentKind = "image" | "text" | "sound";
 export function contentKind(asset?: Asset): ContentKind | null {
