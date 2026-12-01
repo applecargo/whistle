@@ -46,7 +46,9 @@ run("수신기", process.execPath, ["--experimental-strip-types", "scripts/uwb-b
   ...(values.config ? ["--config", values.config] : ["--simulate"]),
   "--ws-host", "0.0.0.0", "--udp-host", "0.0.0.0", "--ws-port", values["ws-port"],
   "--shared", values.shared, "--tls-cert", cert, "--tls-key", key, ...(values.relay ? ["--relay", values.relay] : [])]);
-run("페이지 서버", "npx", ["vite", "--host", "0.0.0.0", "--port", values["page-port"], "--strictPort"], { WHISTLE_TLS_CERT: cert, WHISTLE_TLS_KEY: key, WHISTLE_HOST: values.domain });
+// NODE_ENV=production: 개발 서버(Pd 패치 라이브 갱신은 그대로)에서 React만 프로덕션판을 쓴다.
+// 개발판 React는 다시 그릴 때마다 성능 기록(performance.measure)을 남기고 Chrome은 지우지 않아, 오래 켜 둔 키오스크가 시간당 ~0.8GB씩 커졌다(docs/kiosk-memory-leak.md)
+run("페이지 서버", "npx", ["vite", "--host", "0.0.0.0", "--port", values["page-port"], "--strictPort"], { WHISTLE_TLS_CERT: cert, WHISTLE_TLS_KEY: key, WHISTLE_HOST: values.domain, NODE_ENV: "production" });
 
 const base = `https://${values.domain}:${values["page-port"]}/whistle/gathering`;
 console.log(`\n관람객(QR):  ${base}/\n키오스크:    ${base}/kiosk/   (수신기 주소 wss://${values.domain}:${values["ws-port"]})\n사운드 서버: ${base}/player/?tag=N`);
