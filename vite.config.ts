@@ -100,6 +100,14 @@ const audioFolder = (): Plugin => ({
   },
 });
 
+// 개발 서버에서만: 개발판 React는 다시 그릴 때마다 성능 기록(performance.measure)을 남기고 Chrome은 지우지 않는다.
+// 오래 켜 두는 키오스크·플레이어가 시간당 ~1GB씩 커졌다(docs/kiosk-memory-leak.md). 우리 코드는 performance.measure를 쓰지 않으니 10초마다 지운다
+const clearDevMeasures = (): Plugin => ({
+  name: "whistle-clear-dev-measures",
+  apply: "serve",
+  transformIndexHtml: () => [{ tag: "script", children: "setInterval(() => performance.clearMeasures(), 10000);", injectTo: "head" }],
+});
+
 export default defineConfig({
   base: "/whistle/",
   // WHISTLE_TLS_CERT·WHISTLE_TLS_KEY가 있으면 https(모임 페이지를 폰에서 열 때, docs/gathering.md)
@@ -111,7 +119,7 @@ export default defineConfig({
     ...(process.env.WHISTLE_TLS_CERT && process.env.WHISTLE_TLS_KEY
       ? { https: { cert: readFileSync(process.env.WHISTLE_TLS_CERT), key: readFileSync(process.env.WHISTLE_TLS_KEY) } } : {}) },
   preview: { headers: isolation },
-  plugins: [react(), audioFolder(), portalRelayPlugin()],
+  plugins: [react(), audioFolder(), portalRelayPlugin(), clearDevMeasures()],
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
   build: {
     rolldownOptions: {
